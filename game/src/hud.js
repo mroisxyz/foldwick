@@ -80,7 +80,6 @@ function toolButton(context, ui, rect, kind, name, key, count, color) {
 
 export function drawHud(context, world, ui) {
   const state = world.state;
-  const spec = FLOORS[state.floor];
 
   context.fillStyle = PALETTE.panel;
   context.fillRect(PANEL.x, PANEL.y, PANEL.width, PANEL.height);

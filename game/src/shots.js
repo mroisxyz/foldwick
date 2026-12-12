@@ -76,10 +76,7 @@ export function stageShot(name, world, ui) {
       world.advance();
       continue;
     }
-    if (reached(name, state, world)) {
-      if (name === 'clear') return 'play';
-      return 'play';
-    }
+    if (reached(name, state, world)) return 'play';
     drive(world);
   }
   return world.state.phase === 'win' ? 'win' : 'play';
