@@ -6,6 +6,8 @@
 
 **A maze of margins.** Five floors of fog-of-war maze, drawn in ink and lamplight. Each floor hides its relics behind a sealed door: walk the corridors, collect every relic, then find the way out. The chart on the right fills in as you go, your trail stays behind you, and the clock never stops.
 
+This is an entry for [Make the best maze game](https://make.fun/bounty/best-maze-game-20261212-1200) on make.fun.
+
 Every wrong turn costs time, steps and score. A flare unfolds more of the chart, a breach charge opens one wall where there was none, and a pinned waypoint on the chart keeps a route in sight.
 
 ## Play
