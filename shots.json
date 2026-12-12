@@ -1,6 +1,6 @@
 [
-  { "name": "1-escape.jpg", "query": "?shot=door&seed=7" },
-  { "name": "2-run.jpg", "query": "?shot=run&seed=7" },
-  { "name": "3-clear.jpg", "query": "?shot=clear&seed=7" },
+  { "name": "1-escape.jpg", "query": "?shot=grand&seed=7" },
+  { "name": "2-fold.jpg", "query": "?shot=fold&seed=7" },
+  { "name": "3-ink.jpg", "query": "?shot=ink&seed=7" },
   { "name": "4-win.jpg", "query": "?shot=win&seed=7" }
 ]

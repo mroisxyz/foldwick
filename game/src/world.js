@@ -1,11 +1,12 @@
 // The game's rules and state, with no drawing and no browser: the wisp, the maze it is lost in,
-// relics, tools, the clock and the score. step() advances one fixed tick from a held direction;
-// discrete presses call useFlare(), useBreach() or advance(). Events are queued for the shell to
-// turn into sound and screen changes, so the world never knows about audio or canvases.
+// relics, wax seals, fold portals, blot patrols, tools, the clock and the score. step() advances
+// one fixed tick from a held direction; discrete presses call useFlare(), useBreach() or
+// advance(). Events are queued for the shell to turn into sound and screen changes, so the
+// world never knows about audio or canvases.
 
-import { FLOORS, FLARE_SIGHT, MOVE_TIME, SCORE, SIGHT } from './config.js';
-import { createRandom, seedFor } from './random.js';
-import { DIRS, cellIndex, createMaze, hasWall, inBounds, wallCount } from './maze.js';
+import { FLOORS, FLARE_SIGHT, FOLD_COOLDOWN, MOVE_TIME, SCORE, SENTINEL, SIGHT } from './config.js';
+import { planFloor } from './floorPlan.js';
+import { DIRS, cellIndex, cellOf, edgeKey, hasWall, inBounds, pathBetween, wallCount } from './maze.js';
 
 export const EVENT = {
   MOVE: 'move',
@@ -19,6 +20,10 @@ export const EVENT = {
   CLEAR: 'clear',
   WIN: 'win',
   HOLLOW: 'hollow',
+  FOLD: 'fold',
+  WAX: 'wax',
+  GATE: 'gate',
+  BLOT: 'blot',
 };
 
 export const PICKUP_FLARE = 'flare';
@@ -45,12 +50,19 @@ export function createWorld(seed) {
     seed,
     floor: 0,
     maze: null,
+    links: new Map(),
+    blockedEdges: new Set(),
+    gates: [],
+    seals: [],
+    folds: [],
+    sentinels: [],
     mark: null,
     depth: null,
     queue: null,
     stamp: 0,
     explored: null,
     visited: null,
+    revealAge: null,
     player: null,
     relics: [],
     pickups: [],
@@ -65,21 +77,58 @@ export function createWorld(seed) {
     score: 0,
     floorScore: 0,
     stepTax: 0,
+    toolBonus: 0,
     grade: 'C',
+    floorResults: [],
     trail: [],
     exitOpen: false,
     phase: 'play',
     message: '',
     messageT: 0,
+    banner: '',
+    bannerWhisper: '',
+    bannerT: 0,
     flareT: 0,
     flareX: 0,
     flareY: 0,
+    rings: [],
+    particles: [],
+    scars: [],
+    shake: 0,
+    hitStop: 0,
+    dimT: 0,
+    invuln: 0,
+    foldCool: 0,
+    foldT: 0,
+    foldFrom: null,
+    foldTo: null,
+    climaxT: 0,
+    climaxX: 0,
+    climaxY: 0,
+    climaxPath: [],
     waypoint: null,
     events: [],
   };
 
   function pushEvent(name) {
     state.events.push(name);
+  }
+
+  function burst(x, y, color, count, spread = 1) {
+    for (let i = 0; i < count; i += 1) {
+      const angle = (i / count) * Math.PI * 2 + state.steps * 0.61;
+      const speed = (1.2 + (i % 5) * 0.42) * spread;
+      state.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 0.55,
+        life: 0.42 + (i % 4) * 0.11,
+        max: 0.42 + (i % 4) * 0.11,
+        color,
+        size: 1.3 + (i % 3) * 0.8,
+      });
+    }
   }
 
   function explore(c, r, radius) {
@@ -95,6 +144,7 @@ export function createWorld(seed) {
     depth[start] = 0;
     queue[tail] = start;
     tail += 1;
+    if (!state.explored[start]) state.revealAge[start] = 0;
     state.explored[start] = 1;
     while (head < tail) {
       const index = queue[head];
@@ -111,6 +161,7 @@ export function createWorld(seed) {
         if (mark[next] === stamp) continue;
         mark[next] = stamp;
         depth[next] = depth[index] + 1;
+        if (!state.explored[next]) state.revealAge[next] = 0;
         state.explored[next] = 1;
         queue[tail] = next;
         tail += 1;
@@ -118,26 +169,10 @@ export function createWorld(seed) {
     }
   }
 
-  function spotFrom(pool, used, fallback) {
-    while (pool.length > 0) {
-      const cell = pool.shift();
-      const key = cell.r * state.maze.cols + cell.c;
-      if (used.has(key)) continue;
-      used.add(key);
-      return cell;
-    }
-    for (const cell of fallback) {
-      const key = cell.r * state.maze.cols + cell.c;
-      if (used.has(key)) continue;
-      used.add(key);
-      return cell;
-    }
-    return null;
-  }
-
   function loadFloor(index) {
     const spec = FLOORS[index];
-    const maze = createMaze(spec.cols, spec.rows, createRandom(seedFor(state.seed, 101 + index)), spec.loops);
+    const plan = planFloor(state.seed, index);
+    const maze = plan.maze;
     state.maze = maze;
     const size = maze.cols * maze.rows;
     state.mark = new Int32Array(size);
@@ -146,8 +181,35 @@ export function createWorld(seed) {
     state.stamp = 0;
     state.explored = new Uint8Array(size);
     state.visited = new Uint8Array(size);
-    state.relics = [];
-    state.pickups = [];
+    state.revealAge = new Float32Array(size).fill(-1);
+    state.links = plan.links;
+    state.folds = plan.folds;
+    state.gates = plan.gates.map((gate) => ({ ...gate, open: false }));
+    state.blockedEdges = new Set(state.gates.map((gate) => edgeKey(gate.a, gate.b)));
+    state.seals = state.gates.map((gate, i) => ({
+      c: gate.seal.c,
+      r: gate.seal.r,
+      gate: gate.id,
+      taken: false,
+      phase: i * 2.1,
+    }));
+    state.relics = plan.relics.map((cell, i) => ({ c: cell.c, r: cell.r, taken: false, phase: i * 1.7 }));
+    state.pickups = plan.pickups.map((cell, i) => ({ c: cell.c, r: cell.r, kind: cell.kind, taken: false, phase: i * 2.1 }));
+    state.sentinels = plan.sentinels.map((sentinel, i) => {
+      const pos = sentinel.offset % sentinel.route.length;
+      const at = Math.floor(pos);
+      return {
+        route: sentinel.route,
+        pos,
+        speed: sentinel.speed,
+        cell: sentinel.route[at],
+        from: sentinel.route[at],
+        to: sentinel.route[(at + 1) % sentinel.route.length],
+        frac: pos - at,
+        phase: i * 1.3,
+        hitFlash: 0,
+      };
+    });
     state.relicsTotal = spec.relics;
     state.relicsTaken = 0;
     state.flares = spec.flares;
@@ -155,39 +217,27 @@ export function createWorld(seed) {
     state.floorSteps = 0;
     state.floorTime = 0;
     state.floorScore = 0;
+    state.stepTax = 0;
+    state.toolBonus = 0;
     state.exitOpen = false;
     state.waypoint = null;
     state.message = '';
     state.messageT = 0;
+    state.banner = spec.name;
+    state.bannerWhisper = spec.whisper;
+    state.bannerT = 4.6;
     state.trail = [{ c: maze.start.c, r: maze.start.r }];
-
-    const fallback = [];
-    for (let r = 0; r < maze.rows; r += 1) {
-      for (let c = 0; c < maze.cols; c += 1) {
-        if (c === maze.start.c && r === maze.start.r) continue;
-        if (c === maze.exit.c && r === maze.exit.r) continue;
-        fallback.push({ c, r, dist: maze.dist[r * maze.cols + c] });
-      }
-    }
-    fallback.sort((a, b) => b.dist - a.dist);
-    const used = new Set();
-    used.add(maze.start.r * maze.cols + maze.start.c);
-    used.add(maze.exit.r * maze.cols + maze.exit.c);
-    const pool = maze.pockets.slice();
-    for (let i = 0; i < spec.relics; i += 1) {
-      const spot = spotFrom(pool, used, fallback);
-      if (spot) state.relics.push({ c: spot.c, r: spot.r, taken: false, phase: i * 1.7 });
-    }
-    const flareDrops = 1;
-    const breachDrops = index >= 1 ? 1 : 0;
-    for (let i = 0; i < flareDrops; i += 1) {
-      const spot = spotFrom(pool, used, fallback);
-      if (spot) state.pickups.push({ c: spot.c, r: spot.r, kind: PICKUP_FLARE, taken: false, phase: i * 2.1 });
-    }
-    for (let i = 0; i < breachDrops; i += 1) {
-      const spot = spotFrom(pool, used, fallback);
-      if (spot) state.pickups.push({ c: spot.c, r: spot.r, kind: PICKUP_BREACH, taken: false, phase: i * 2.1 + 1 });
-    }
+    state.rings = [];
+    state.particles = [];
+    state.scars = [];
+    state.shake = 0;
+    state.hitStop = 0;
+    state.dimT = 0;
+    state.invuln = 0;
+    state.foldCool = 0;
+    state.foldT = 0;
+    state.climaxT = 0;
+    state.climaxPath = [];
 
     const start = maze.start;
     state.player = {
@@ -199,6 +249,8 @@ export function createWorld(seed) {
       fromR: start.r,
       toC: start.c,
       toR: start.r,
+      lastC: start.c,
+      lastR: start.r,
       move: 0,
       moving: false,
       facing: DIRS[1],
@@ -212,6 +264,8 @@ export function createWorld(seed) {
 
   function startMove(dir) {
     const p = state.player;
+    p.lastC = p.c;
+    p.lastR = p.r;
     p.fromC = p.c;
     p.fromR = p.r;
     p.toC = p.c + dir.dx;
@@ -228,11 +282,46 @@ export function createWorld(seed) {
     if (dir === null) return false;
     const p = state.player;
     p.facing = dir;
-    if (hasWall(state.maze, p.c, p.r, dir.bit)) {
+    const index = p.r * state.maze.cols + p.c;
+    const nc = p.c + dir.dx;
+    const nr = p.r + dir.dy;
+
+    // A torn margin folds when the wisp pushes at the edge of the page.
+    if (!inBounds(state.maze, nc, nr) && state.links.has(index) && state.foldCool <= 0) {
+      const to = state.links.get(index);
+      const cell = cellOf(state.maze, to);
+      state.foldFrom = { c: p.c, r: p.r };
+      state.foldTo = { c: cell.c, r: cell.r };
+      state.foldT = 0.6;
+      state.foldCool = FOLD_COOLDOWN;
+      p.c = cell.c;
+      p.r = cell.r;
+      p.x = cell.c + 0.5;
+      p.y = cell.r + 0.5;
+      p.lastC = cell.c;
+      p.lastR = cell.r;
+      state.steps += 1;
+      state.floorSteps += 1;
+      state.trail.push({ c: p.c, r: p.r });
+      explore(p.c, p.r, SIGHT + 1);
+      collect();
+      pushEvent(EVENT.FOLD);
+      checkExit();
+      return true;
+    }
+
+    const target = nr * state.maze.cols + nc;
+    if (hasWall(state.maze, p.c, p.r, dir.bit) || state.blockedEdges.has(edgeKey(index, target))) {
       if (p.bump <= 0) {
         p.bump = 0.16;
         p.bumpDir = dir;
-        pushEvent(EVENT.BUMP);
+        if (state.blockedEdges.has(edgeKey(index, target))) {
+          state.message = 'A wax gate. Find its seal.';
+          state.messageT = 1.6;
+          pushEvent(EVENT.GATE);
+        } else {
+          pushEvent(EVENT.BUMP);
+        }
       }
       return false;
     }
@@ -240,18 +329,41 @@ export function createWorld(seed) {
     return true;
   }
 
+  function openGate(gate) {
+    gate.open = true;
+    state.blockedEdges.delete(edgeKey(gate.a, gate.b));
+  }
+
   function collect() {
     const p = state.player;
+    for (const seal of state.seals) {
+      if (seal.taken || seal.c !== p.c || seal.r !== p.r) continue;
+      seal.taken = true;
+      const gate = state.gates.find((entry) => entry.id === seal.gate);
+      if (gate) openGate(gate);
+      state.message = 'The wax seal melts. A crimson gate opens.';
+      state.messageT = 2.6;
+      burst(p.x, p.y, '#e0574f', 14, 0.8);
+      pushEvent(EVENT.WAX);
+    }
     for (const relic of state.relics) {
       if (relic.taken || relic.c !== p.c || relic.r !== p.r) continue;
       relic.taken = true;
       state.relicsTaken += 1;
       pushEvent(EVENT.RELIC);
+      burst(p.x, p.y, '#ff8f70', 18, 1);
       if (state.relicsTaken >= state.relicsTotal) {
         state.exitOpen = true;
+        state.climaxT = 3.6;
+        state.climaxX = p.x;
+        state.climaxY = p.y;
+        state.climaxPath = pathBetween(state.maze, { c: p.c, r: p.r }, state.maze.exit, {
+          links: state.links,
+          blockedEdges: state.blockedEdges,
+        });
         pushEvent(EVENT.OPEN);
-        state.message = 'The door unseals. Find the way out.';
-        state.messageT = 3;
+        state.message = 'The door unseals. The margins point the way.';
+        state.messageT = 3.4;
       } else {
         const left = state.relicsTotal - state.relicsTaken;
         state.message = `${left} relic${left === 1 ? '' : 's'} still seal the door.`;
@@ -264,6 +376,7 @@ export function createWorld(seed) {
       if (pickup.kind === PICKUP_FLARE) state.flares += 1;
       else state.breaches += 1;
       pushEvent(EVENT.PICKUP);
+      burst(p.x, p.y, pickup.kind === PICKUP_FLARE ? '#7cc6ff' : '#ffb260', 10, 0.7);
       state.message = pickup.kind === PICKUP_FLARE ? 'Flare found.' : 'Breach charge found.';
       state.messageT = 1.8;
     }
@@ -273,10 +386,22 @@ export function createWorld(seed) {
     const spec = FLOORS[state.floor];
     const timeBonus = Math.max(0, Math.round((spec.par - state.floorTime) * SCORE.perSecondPar));
     const stepTax = Math.min(state.floorSteps, 600) * SCORE.perStep;
+    const toolBonus = state.flares * SCORE.perFlareLeft + state.breaches * SCORE.perBreachLeft;
     state.stepTax = stepTax;
-    state.floorScore = Math.max(SCORE.minFloor, SCORE.floorBase + state.relicsTaken * SCORE.perRelic + timeBonus - stepTax);
+    state.toolBonus = toolBonus;
+    state.floorScore = Math.max(
+      SCORE.minFloor,
+      SCORE.floorBase + state.relicsTaken * SCORE.perRelic + timeBonus - stepTax + toolBonus,
+    );
     state.score += state.floorScore;
     state.grade = gradeFor(state.floorScore, state.floor);
+    state.floorResults.push({
+      floor: state.floor,
+      score: state.floorScore,
+      grade: state.grade,
+      time: state.floorTime,
+      steps: state.floorSteps,
+    });
     state.phase = 'clear';
     pushEvent(EVENT.CLEAR);
   }
@@ -294,6 +419,34 @@ export function createWorld(seed) {
     }
   }
 
+  function blotHit(sentinel) {
+    if (state.invuln > 0 || state.phase !== 'play') return;
+    const p = state.player;
+    state.invuln = SENTINEL.invulnerable;
+    state.dimT = SENTINEL.dimTime;
+    state.time += SENTINEL.timePenalty;
+    state.floorTime += SENTINEL.timePenalty;
+    state.shake = 0.32;
+    state.message = `The blot takes ${SENTINEL.timePenalty} seconds.`;
+    state.messageT = 2.4;
+    burst(p.x, p.y, '#c23a63', 20, 1.1);
+    pushEvent(EVENT.BLOT);
+    const backC = p.lastC;
+    const backR = p.lastR;
+    if (backC !== p.c || backR !== p.r) {
+      const back = DIRS.find((dir) => dir.dx === backC - p.c && dir.dy === backR - p.r);
+      if (back && !hasWall(state.maze, p.c, p.r, back.bit)) {
+        p.c = backC;
+        p.r = backR;
+        p.x = backC + 0.5;
+        p.y = backR + 0.5;
+        p.moving = false;
+        p.move = 0;
+      }
+    }
+    sentinel.hitFlash = 0.5;
+  }
+
   function arrive() {
     const p = state.player;
     p.c = p.toC;
@@ -302,13 +455,18 @@ export function createWorld(seed) {
     p.y = p.r + 0.5;
     p.moving = false;
     p.move = 0;
-    state.visited[cellIndex(state.maze, p.c, p.r)] = 1;
+    const index = cellIndex(state.maze, p.c, p.r);
+    state.visited[index] = 1;
     state.trail.push({ c: p.c, r: p.r });
+
     explore(p.c, p.r, SIGHT + 1);
     collect();
     pushEvent(EVENT.MOVE);
     if (state.phase === 'play' && wallCount(state.maze, p.c, p.r) === 3 && !(p.c === state.maze.exit.c && p.r === state.maze.exit.r)) {
       pushEvent(EVENT.HOLLOW);
+    }
+    for (const sentinel of state.sentinels) {
+      if (sentinel.cell === cellIndex(state.maze, p.c, p.r)) blotHit(sentinel);
     }
     checkExit();
   }
@@ -319,9 +477,52 @@ export function createWorld(seed) {
     if (p.bump > 0) p.bump = Math.max(0, p.bump - dt);
     if (state.messageT > 0) state.messageT = Math.max(0, state.messageT - dt);
     if (state.flareT > 0) state.flareT = Math.max(0, state.flareT - dt);
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt);
+    if (state.bannerT > 0) state.bannerT = Math.max(0, state.bannerT - dt);
+    if (state.dimT > 0) state.dimT = Math.max(0, state.dimT - dt);
+    if (state.invuln > 0) state.invuln = Math.max(0, state.invuln - dt);
+    if (state.foldCool > 0) state.foldCool = Math.max(0, state.foldCool - dt);
+    if (state.foldT > 0) state.foldT = Math.max(0, state.foldT - dt);
+    if (state.climaxT > 0) state.climaxT = Math.max(0, state.climaxT - dt);
+
+    for (let i = state.particles.length - 1; i >= 0; i -= 1) {
+      const particle = state.particles[i];
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.vx *= 0.9;
+      particle.vy = particle.vy * 0.9 + 0.4 * dt;
+      particle.life -= dt;
+      if (particle.life <= 0) state.particles.splice(i, 1);
+    }
+    for (let i = state.rings.length - 1; i >= 0; i -= 1) {
+      state.rings[i].t += dt;
+      if (state.rings[i].t > state.rings[i].max) state.rings.splice(i, 1);
+    }
+    if (state.revealAge) {
+      for (let i = 0; i < state.revealAge.length; i += 1) {
+        if (state.revealAge[i] >= 0 && state.revealAge[i] < 1) state.revealAge[i] = Math.min(1, state.revealAge[i] + dt * 2.4);
+      }
+    }
+
     if (state.phase !== 'play') return;
+    if (state.hitStop > 0) {
+      state.hitStop = Math.max(0, state.hitStop - dt);
+      return;
+    }
     state.time += dt;
     state.floorTime += dt;
+
+    for (const sentinel of state.sentinels) {
+      sentinel.pos = (sentinel.pos + sentinel.speed * dt) % sentinel.route.length;
+      const at = Math.floor(sentinel.pos);
+      sentinel.from = sentinel.route[at];
+      sentinel.to = sentinel.route[(at + 1) % sentinel.route.length];
+      sentinel.frac = sentinel.pos - at;
+      sentinel.cell = sentinel.from;
+      if (sentinel.hitFlash > 0) sentinel.hitFlash = Math.max(0, sentinel.hitFlash - dt);
+      if (sentinel.cell === cellIndex(state.maze, p.c, p.r)) blotHit(sentinel);
+    }
+
     if (p.moving) {
       p.move += dt / MOVE_TIME;
       if (p.move >= 1) {
@@ -341,9 +542,10 @@ export function createWorld(seed) {
     if (state.phase !== 'play' || state.flares <= 0) return false;
     state.flares -= 1;
     explore(state.player.c, state.player.r, FLARE_SIGHT);
-    state.flareT = 0.8;
+    state.flareT = 0.9;
     state.flareX = state.player.x;
     state.flareY = state.player.y;
+    state.rings.push({ x: state.player.x, y: state.player.y, t: 0, max: 1.1, color: '#ffd27a' });
     state.message = 'Flare: the chart unfolds.';
     state.messageT = 1.8;
     pushEvent(EVENT.FLARE);
@@ -354,26 +556,31 @@ export function createWorld(seed) {
     if (state.phase !== 'play' || state.breaches <= 0) return false;
     const p = state.player;
     const dir = p.facing;
-    if (hasWall(state.maze, p.c, p.r, dir.bit)) {
-      const nc = p.c + dir.dx;
-      const nr = p.r + dir.dy;
-      if (!inBounds(state.maze, nc, nr)) {
-        state.message = 'Nothing but the edge of the maze.';
-        state.messageT = 1.6;
-        return false;
-      }
-      state.maze.walls[p.r * state.maze.cols + p.c] &= ~dir.bit;
-      state.maze.walls[nr * state.maze.cols + nc] &= ~dir.opposite;
-      state.breaches -= 1;
-      explore(p.c, p.r, SIGHT + 2);
-      state.message = 'Breach! A new way opens.';
-      state.messageT = 1.8;
-      pushEvent(EVENT.BREACH);
-      return true;
+    if (!hasWall(state.maze, p.c, p.r, dir.bit)) {
+      state.message = 'No wall that way.';
+      state.messageT = 1.4;
+      return false;
     }
-    state.message = 'No wall that way.';
-    state.messageT = 1.4;
-    return false;
+    const nc = p.c + dir.dx;
+    const nr = p.r + dir.dy;
+    if (!inBounds(state.maze, nc, nr)) {
+      state.message = 'Nothing but the edge of the maze.';
+      state.messageT = 1.6;
+      return false;
+    }
+    state.maze.walls[p.r * state.maze.cols + p.c] &= ~dir.bit;
+    state.maze.walls[nr * state.maze.cols + nc] &= ~dir.opposite;
+    state.breaches -= 1;
+    state.scars.push({ c: p.c, r: p.r, dx: dir.dx, dy: dir.dy, age: 0 });
+    state.shake = 0.3;
+    state.hitStop = 0.045;
+    burst(p.x + dir.dx * 0.5, p.y + dir.dy * 0.5, '#e8c27a', 22, 1.15);
+    burst(p.x + dir.dx * 0.5, p.y + dir.dy * 0.5, '#8798b8', 10, 0.8);
+    explore(p.c, p.r, SIGHT + 2);
+    state.message = 'Breach! A new way opens.';
+    state.messageT = 1.8;
+    pushEvent(EVENT.BREACH);
+    return true;
   }
 
   function advance() {
@@ -388,10 +595,24 @@ export function createWorld(seed) {
     state.phase = 'play';
   }
 
+  /** Jump straight to a floor, for a deterministic screenshot scene. Resets that floor's state. */
+  function enterFloor(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= FLOORS.length) return false;
+    state.floor = index;
+    loadFloor(index);
+    state.phase = 'play';
+    return true;
+  }
+
+  /** Pin or clear a waypoint; returns 'set', 'clear' or null when nothing changed. */
   function setWaypoint(c, r) {
-    if (!inBounds(state.maze, c, r)) return;
-    if (state.waypoint && state.waypoint.c === c && state.waypoint.r === r) state.waypoint = null;
-    else state.waypoint = { c, r };
+    if (!inBounds(state.maze, c, r)) return null;
+    if (state.waypoint && state.waypoint.c === c && state.waypoint.r === r) {
+      state.waypoint = null;
+      return 'clear';
+    }
+    state.waypoint = { c, r };
+    return 'set';
   }
 
   function drainEvents() {
@@ -407,5 +628,5 @@ export function createWorld(seed) {
   }
 
   loadFloor(0);
-  return { state, step, useFlare, useBreach, advance, setWaypoint, drainEvents, exploredCount };
+  return { state, step, useFlare, useBreach, advance, enterFloor, setWaypoint, drainEvents, exploredCount };
 }

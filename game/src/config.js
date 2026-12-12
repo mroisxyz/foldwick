@@ -21,17 +21,50 @@ export const FLARE_SIGHT = 7;
 /** World pixels per maze cell. */
 export const CELL = 54;
 
+/** Turn keys stay live this long after release, so a corner never eats the turn. */
+export const INPUT_BUFFER = 0.12;
+
+/** Raycast lamplight: how many rays, how far, and how much the flame breathes. */
+export const LIGHT = { rays: 240, radius: 6.2, softRadius: 4.3, flicker: 0.035 };
+
+/** A fold's brief cooldown, so arriving through a tear does not immediately fold back. */
+export const FOLD_COOLDOWN = 0.3;
+
+/** The blot sentinel: speed in cells a second, and what a touch costs. */
+export const SENTINEL = { speed: 2.15, timePenalty: 6, invulnerable: 1.6, dimTime: 2.4 };
+
 /**
  * The five floors, in order. Each one is a little larger, seals its door with one more relic,
  * and asks for a tighter par. `loops` walls are knocked out after generation so higher floors
- * have more than one route between places.
+ * have more than one route between places. `seals`, `folds` and `sentinels` add that floor's
+ * signature mechanic; `name` and `whisper` are the one-line identity shown on entry.
  */
 export const FLOORS = [
-  { cols: 15, rows: 11, relics: 1, flares: 2, breaches: 1, loops: 0, par: 70 },
-  { cols: 17, rows: 13, relics: 2, flares: 2, breaches: 1, loops: 1, par: 95 },
-  { cols: 19, rows: 15, relics: 2, flares: 3, breaches: 1, loops: 2, par: 120 },
-  { cols: 21, rows: 17, relics: 3, flares: 3, breaches: 2, loops: 3, par: 150 },
-  { cols: 23, rows: 19, relics: 3, flares: 4, breaches: 2, loops: 4, par: 185 },
+  {
+    name: 'The Opening Leaf',
+    whisper: 'The margins are clean. One relic, then the door.',
+    cols: 15, rows: 11, relics: 1, flares: 2, breaches: 1, loops: 0, seals: 0, folds: 0, sentinels: 0, par: 70,
+  },
+  {
+    name: 'Wax Seals & Gates',
+    whisper: 'A wax seal melts its crimson gate. Follow the dotted line.',
+    cols: 17, rows: 13, relics: 2, flares: 2, breaches: 1, loops: 1, seals: 1, folds: 0, sentinels: 0, par: 105,
+  },
+  {
+    name: 'Margin Folds',
+    whisper: 'Torn margins touch. Step into the gold to slip across the page.',
+    cols: 19, rows: 15, relics: 2, flares: 3, breaches: 1, loops: 2, seals: 0, folds: 1, sentinels: 0, par: 130,
+  },
+  {
+    name: 'Creeping Ink',
+    whisper: 'The blot keeps its loop. Breach away, or do not let it touch you.',
+    cols: 21, rows: 17, relics: 3, flares: 3, breaches: 2, loops: 3, seals: 0, folds: 0, sentinels: 1, par: 165,
+  },
+  {
+    name: 'The Grand Folio',
+    whisper: 'Folds, seals and ink at once. Close the folio.',
+    cols: 23, rows: 19, relics: 3, flares: 4, breaches: 2, loops: 4, seals: 2, folds: 2, sentinels: 2, par: 210,
+  },
 ];
 
 export const SCORE = {
@@ -39,6 +72,8 @@ export const SCORE = {
   perRelic: 200,
   perSecondPar: 12,
   perStep: 1,
+  perFlareLeft: 25,
+  perBreachLeft: 40,
   minFloor: 100,
 };
 
@@ -66,6 +101,15 @@ export const PALETTE = {
   panelSoft: '#111c33',
   danger: '#ff6b6b',
   white: '#ffffff',
+  wax: '#e0574f',
+  waxDark: '#7e2f36',
+  gold: '#e8c27a',
+  goldBright: '#ffe6a8',
+  brass: '#a98a52',
+  parchment: '#d8c7a3',
+  blot: '#c23a63',
+  blotDark: '#5c1730',
+  shadow: '#03050b',
 };
 
 export const FONT = {

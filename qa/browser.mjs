@@ -27,7 +27,7 @@ function findChrome() {
 }
 
 function parseArgs(argv) {
-  const args = { width: 1280, height: 720, timeout: 20000, delay: 250, press: [], clicks: [], expect: null, wait: null, out: null, url: null, format: 'png', quality: 88 };
+  const args = { width: 1280, height: 720, timeout: 20000, delay: 250, press: [], clicks: [], expect: null, wait: null, out: null, url: null, format: 'png', quality: 88, evalExpr: null };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     const value = argv[i + 1];
@@ -37,6 +37,7 @@ function parseArgs(argv) {
     else if (flag === '--expect') { args.expect = value; i += 1; }
     else if (flag === '--press') { args.press = value.split(',').filter(Boolean); i += 1; }
     else if (flag === '--click') { args.clicks.push(value); i += 1; }
+    else if (flag === '--eval') { args.evalExpr = value; i += 1; }
     else if (flag === '--format') { args.format = value; i += 1; }
     else if (flag === '--quality') { args.quality = Number(value); i += 1; }
     else if (flag === '--width') { args.width = Number(value); i += 1; }
@@ -148,7 +149,7 @@ async function main() {
     });
     await send('Page.navigate', { url: args.url });
 
-    const condition = args.wait ?? "document.readyState === 'complete'";
+    const condition = args.wait ?? "document.readyState === 'complete' && location.href !== 'about:blank'";
     const started = Date.now();
     let ready = false;
     while (Date.now() - started < args.timeout) {
@@ -162,13 +163,6 @@ async function main() {
     if (!ready) throw new Error(`timed out waiting for: ${condition}`);
     await sleep(args.delay);
 
-    for (const code of args.press) {
-      const key = KEY_TABLE[code];
-      if (!key) throw new Error(`unknown key ${code}`);
-      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: key.key, code: key.code, windowsVirtualKeyCode: key.vk, nativeVirtualKeyCode: key.vk });
-      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: key.key, code: key.code, windowsVirtualKeyCode: key.vk, nativeVirtualKeyCode: key.vk });
-      await sleep(300);
-    }
     for (const spec of args.clicks) {
       const [x, y] = spec.split(',').map(Number);
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
@@ -176,10 +170,18 @@ async function main() {
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
       await sleep(300);
     }
+    for (const code of args.press) {
+      const key = KEY_TABLE[code];
+      if (!key) throw new Error(`unknown key ${code}`);
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: key.key, code: key.code, windowsVirtualKeyCode: key.vk, nativeVirtualKeyCode: key.vk });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: key.key, code: key.code, windowsVirtualKeyCode: key.vk, nativeVirtualKeyCode: key.vk });
+      await sleep(300);
+    }
     await sleep(args.delay);
 
     const status = await evaluate("document.getElementById('status')?.textContent ?? ''");
     const title = await evaluate('document.title');
+    const evalResult = args.evalExpr ? await evaluate(args.evalExpr) : null;
     if (args.expect && !String(status).includes(args.expect)) {
       errors.push(`status line ${JSON.stringify(status)} does not include ${JSON.stringify(args.expect)}`);
     }
@@ -192,7 +194,7 @@ async function main() {
       writeFileSync(args.out, Buffer.from(shot.data, 'base64'));
     }
 
-    console.log(JSON.stringify({ title, status, errors, out: args.out }, null, 2));
+    console.log(JSON.stringify({ title, status, errors, out: args.out, eval: evalResult }, null, 2));
     if (errors.length > 0) process.exitCode = 1;
     ws.close();
   } finally {

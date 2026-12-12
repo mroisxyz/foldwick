@@ -1,7 +1,8 @@
 // Maze generation and queries, with no browser and no drawing: a grid of cells, each holding a
 // bitmask of its standing walls. A randomised depth-first carve makes a perfect maze; a few
-// extra walls are knocked out on higher floors so there is more than one route. Everything is
-// plain arrays so the same module runs in the browser and in a headless Node simulation.
+// extra walls are knocked out on higher floors so there is more than one route. Queries can
+// carry extras (fold links, closed wax gates, blocked cells) so pathfinding sees the floor's
+// real topology. Everything is plain arrays and runs in the browser and in headless Node.
 
 export const N = 1;
 export const E = 2;
@@ -17,6 +18,11 @@ export const DIRS = [
 
 export function cellIndex(maze, c, r) {
   return r * maze.cols + c;
+}
+
+export function cellOf(maze, index) {
+  const c = index % maze.cols;
+  return { c, r: (index - c) / maze.cols };
 }
 
 export function inBounds(maze, c, r) {
@@ -47,37 +53,67 @@ export function openDirs(maze, c, r) {
   return open;
 }
 
-/** Breadth-first distance in cells from `from`; -1 where the maze never reaches. */
-export function distanceField(maze, from) {
+export function edgeKey(a, b) {
+  return a < b ? `${a}:${b}` : `${b}:${a}`;
+}
+
+/**
+ * Visit every cell one step from `index`: open maze neighbours first, then the fold link if
+ * this cell has one. `extra` is optional and holds any of `links` (a Map with both directions),
+ * `blockedEdges` (a Set of edgeKey) and `blockedCells` (a Set of cell indexes).
+ */
+export function eachNeighbor(maze, index, extra, visit) {
+  const c = index % maze.cols;
+  const r = (index - c) / maze.cols;
+  const blockedCells = extra?.blockedCells;
+  const blockedEdges = extra?.blockedEdges;
+  for (const dir of DIRS) {
+    if (hasWall(maze, c, r, dir.bit)) continue;
+    const nc = c + dir.dx;
+    const nr = r + dir.dy;
+    if (!inBounds(maze, nc, nr)) continue;
+    const next = nr * maze.cols + nc;
+    if (blockedCells?.has(next)) continue;
+    if (blockedEdges?.has(edgeKey(index, next))) continue;
+    visit(next);
+  }
+  const link = extra?.links?.get(index);
+  if (link !== undefined && !blockedCells?.has(link)) visit(link);
+}
+
+/** Breadth-first distance in cells from `from`; -1 where it never reaches. */
+export function distanceField(maze, from, extra) {
   const dist = new Int32Array(maze.cols * maze.rows).fill(-1);
   const queue = new Int32Array(maze.cols * maze.rows);
   let head = 0;
   let tail = 0;
-  dist[cellIndex(maze, from.c, from.r)] = 0;
-  queue[tail] = cellIndex(maze, from.c, from.r);
+  const start = cellIndex(maze, from.c, from.r);
+  dist[start] = 0;
+  queue[tail] = start;
   tail += 1;
   while (head < tail) {
     const index = queue[head];
     head += 1;
-    const c = index % maze.cols;
-    const r = (index - c) / maze.cols;
-    for (const dir of DIRS) {
-      if (hasWall(maze, c, r, dir.bit)) continue;
-      const nc = c + dir.dx;
-      const nr = r + dir.dy;
-      if (!inBounds(maze, nc, nr)) continue;
-      const next = nr * maze.cols + nc;
-      if (dist[next] !== -1) continue;
+    eachNeighbor(maze, index, extra, (next) => {
+      if (dist[next] !== -1) return;
       dist[next] = dist[index] + 1;
       queue[tail] = next;
       tail += 1;
-    }
+    });
   }
   return dist;
 }
 
+/** Which cells are reachable from `from`, as a 0/1 array. */
+export function reachableSet(maze, from, extra) {
+  const dist = distanceField(maze, from, extra);
+  const set = new Uint8Array(dist.length);
+  for (let i = 0; i < dist.length; i += 1) set[i] = dist[i] >= 0 ? 1 : 0;
+  return set;
+}
+
 /** The shortest cell path from `from` to `to`, both included, or an empty array. */
-export function pathBetween(maze, from, to) {
+export function pathBetween(maze, from, to, extra) {
   const size = maze.cols * maze.rows;
   const prev = new Int32Array(size).fill(-2);
   const queue = new Int32Array(size);
@@ -92,26 +128,16 @@ export function pathBetween(maze, from, to) {
     const index = queue[head];
     head += 1;
     if (index === goal) break;
-    const c = index % maze.cols;
-    const r = (index - c) / maze.cols;
-    for (const dir of DIRS) {
-      if (hasWall(maze, c, r, dir.bit)) continue;
-      const nc = c + dir.dx;
-      const nr = r + dir.dy;
-      if (!inBounds(maze, nc, nr)) continue;
-      const next = nr * maze.cols + nc;
-      if (prev[next] !== -2) continue;
+    eachNeighbor(maze, index, extra, (next) => {
+      if (prev[next] !== -2) return;
       prev[next] = index;
       queue[tail] = next;
       tail += 1;
-    }
+    });
   }
   if (prev[goal] === -2) return [];
   const path = [];
-  for (let index = goal; index !== -1; index = prev[index]) {
-    const c = index % maze.cols;
-    path.push({ c, r: (index - c) / maze.cols });
-  }
+  for (let index = goal; index !== -1; index = prev[index]) path.push(cellOf(maze, index));
   return path.reverse();
 }
 

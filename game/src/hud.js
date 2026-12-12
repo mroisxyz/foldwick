@@ -1,9 +1,9 @@
-// The side panel: floor, clock, steps, relics, the two tool buttons and the chart. It also
+// The side panel: floor name, clock, steps, relics, the two tool buttons and the chart. It also
 // registers the clickable regions it draws (tool buttons and the chart) on ui.hit, so the shell
 // can route a click without knowing the layout.
 
 import { FLOORS, PALETTE, PANEL } from './config.js';
-import { formatNumber, formatTime, percent } from './format.js';
+import { formatNumber, formatTime, percent, seedCode } from './format.js';
 import { drawMinimap } from './minimap.js';
 import { roundRect, spaced, text } from './text.js';
 
@@ -27,7 +27,7 @@ function label(context, value, x, y, color = PALETTE.muted) {
 
 function statColumn(context, name, value, x, y) {
   label(context, name, x, y);
-  text(context, value, x, y + 30, { size: 27, weight: '600', family: '"Cascadia Mono", Consolas, monospace', color: PALETTE.text });
+  text(context, value, x, y + 29, { size: 26, weight: '600', family: '"Cascadia Mono", Consolas, monospace', color: PALETTE.text });
 }
 
 function toolButton(context, ui, rect, kind, name, key, count, color) {
@@ -78,8 +78,72 @@ function toolButton(context, ui, rect, kind, name, key, count, color) {
   ui.hit.push({ kind, x: rect.x, y: rect.y, w: rect.w, h: rect.h, enabled });
 }
 
+/** A small engraved brass compass rose beside the chart. */
+function compass(context, x, y, radius) {
+  context.save();
+  context.translate(x, y);
+  context.strokeStyle = 'rgba(169, 138, 82, 0.75)';
+  context.fillStyle = 'rgba(169, 138, 82, 0.75)';
+  context.lineWidth = 1;
+  context.beginPath();
+  context.arc(0, 0, radius, 0, Math.PI * 2);
+  context.stroke();
+  context.beginPath();
+  context.arc(0, 0, radius - 2.5, 0, Math.PI * 2);
+  context.stroke();
+  for (let i = 0; i < 8; i += 1) {
+    const angle = (i / 8) * Math.PI * 2;
+    const inner = i % 2 === 0 ? 2 : radius - 5;
+    context.beginPath();
+    context.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+    context.lineTo(Math.cos(angle) * (radius - 2), Math.sin(angle) * (radius - 2));
+    context.stroke();
+  }
+  context.beginPath();
+  context.moveTo(0, -radius + 3);
+  context.lineTo(2.5, 0);
+  context.lineTo(-2.5, 0);
+  context.closePath();
+  context.fill();
+  spaced(context, 'N', 0, -radius - 3, { size: 6, weight: '700', color: PALETTE.brass, align: 'center', spacing: 0.5 });
+  context.restore();
+}
+
+/** Ticks and tiny letters in the chart's margins, like a plate in an old atlas. */
+function marginTicks(context, rect) {
+  context.save();
+  context.strokeStyle = 'rgba(169, 138, 82, 0.35)';
+  context.lineWidth = 1;
+  const marks = 6;
+  for (let i = 0; i <= marks; i += 1) {
+    const x = rect.x + 10 + ((rect.w - 20) * i) / marks;
+    context.beginPath();
+    context.moveTo(x, rect.y - 3);
+    context.lineTo(x, rect.y + 2);
+    context.stroke();
+    if (i < marks) {
+      spaced(context, String.fromCharCode(65 + i), x + (rect.w - 20) / marks / 2, rect.y - 5, {
+        size: 5.5,
+        weight: '600',
+        color: 'rgba(169, 138, 82, 0.5)',
+        align: 'center',
+        spacing: 0.4,
+      });
+    }
+  }
+  for (let i = 0; i <= 4; i += 1) {
+    const y = rect.y + 10 + ((rect.h - 20) * i) / 4;
+    context.beginPath();
+    context.moveTo(rect.x - 3, y);
+    context.lineTo(rect.x + 2, y);
+    context.stroke();
+  }
+  context.restore();
+}
+
 export function drawHud(context, world, ui) {
   const state = world.state;
+  const spec = FLOORS[state.floor];
 
   context.fillStyle = PALETTE.panel;
   context.fillRect(PANEL.x, PANEL.y, PANEL.width, PANEL.height);
@@ -90,23 +154,24 @@ export function drawHud(context, world, ui) {
   spaced(context, 'A MAZE OF MARGINS', X, 56, { size: 8, weight: '600', color: PALETTE.muted, spacing: 2.4 });
   divider(context, 72);
 
-  label(context, 'FLOOR', X, 96);
-  text(context, `${state.floor + 1}`, X, 122, { size: 24, weight: '700', family: '"Cascadia Mono", Consolas, monospace', color: PALETTE.text });
-  text(context, `/ ${FLOORS.length}`, X + 26, 122, { size: 14, weight: '500', family: '"Cascadia Mono", Consolas, monospace', color: PALETTE.muted });
+  label(context, 'FLOOR', X, 94);
+  text(context, `${state.floor + 1}`, X, 118, { size: 24, weight: '700', family: '"Cascadia Mono", Consolas, monospace', color: PALETTE.text });
+  text(context, `/ ${FLOORS.length}`, X + 26, 118, { size: 14, weight: '500', family: '"Cascadia Mono", Consolas, monospace', color: PALETTE.muted });
   for (let i = 0; i < FLOORS.length; i += 1) {
     const px = X + W - (FLOORS.length - i) * 24 + 6;
     context.fillStyle = i < state.floor ? PALETTE.mintDim : i === state.floor ? PALETTE.mint : PALETTE.panelEdge;
-    roundRect(context, px, 110, 18, 6, 3);
+    roundRect(context, px, 106, 18, 6, 3);
     context.fill();
   }
-  divider(context, 138);
+  text(context, spec.name, X, 136, { size: 12, family: 'Georgia, serif', color: PALETTE.gold });
+  divider(context, 148);
 
-  statColumn(context, 'TIME', formatTime(state.time), X, 162);
-  statColumn(context, 'STEPS', formatNumber(state.steps), X + W / 2 + 8, 162);
-  divider(context, 208);
+  statColumn(context, 'TIME', formatTime(state.time), X, 170);
+  statColumn(context, 'STEPS', formatNumber(state.steps), X + W / 2 + 8, 170);
+  divider(context, 214);
 
-  label(context, 'RELICS', X, 232);
-  text(context, `${state.relicsTaken} / ${state.relicsTotal}`, X + W, 232, {
+  label(context, 'RELICS', X, 238);
+  text(context, `${state.relicsTaken} / ${state.relicsTotal}`, X + W, 238, {
     size: 10,
     weight: '600',
     family: '"Cascadia Mono", Consolas, monospace',
@@ -116,7 +181,7 @@ export function drawHud(context, world, ui) {
   for (let i = 0; i < state.relicsTotal; i += 1) {
     const cx = X + 9 + i * 28;
     context.save();
-    context.translate(cx, 252);
+    context.translate(cx, 258);
     context.rotate(Math.PI / 4);
     context.fillStyle = i < state.relicsTaken ? PALETTE.coral : PALETTE.panelEdge;
     context.fillRect(-6, -6, 12, 12);
@@ -127,59 +192,57 @@ export function drawHud(context, world, ui) {
     context.restore();
   }
   if (state.exitOpen) {
-    spaced(context, 'DOOR OPEN', X + W - 64, 256, { size: 8, weight: '700', color: PALETTE.mint, spacing: 1.4 });
+    spaced(context, 'DOOR OPEN', X + W - 64, 262, { size: 8, weight: '700', color: PALETTE.mint, spacing: 1.4 });
   } else {
-    spaced(context, 'DOOR SEALED', X + W - 70, 256, { size: 8, weight: '700', color: PALETTE.amberSoft, spacing: 1.4 });
+    spaced(context, 'DOOR SEALED', X + W - 70, 262, { size: 8, weight: '700', color: PALETTE.amberSoft, spacing: 1.4 });
   }
-  divider(context, 274);
+  divider(context, 278);
 
-  label(context, 'TOOLS', X, 296);
-  toolButton(context, ui, { x: X, y: 306, w: W / 2 - 4, h: 52 }, 'flare', 'FLARE', 'F', state.flares, PALETTE.blue);
-  toolButton(context, ui, { x: X + W / 2 + 4, y: 306, w: W / 2 - 4, h: 52 }, 'breach', 'BREACH', 'B', state.breaches, PALETTE.orange);
-  divider(context, 374);
+  label(context, 'TOOLS', X, 300);
+  toolButton(context, ui, { x: X, y: 310, w: W / 2 - 4, h: 52 }, 'flare', 'FLARE', 'F', state.flares, PALETTE.blue);
+  toolButton(context, ui, { x: X + W / 2 + 4, y: 310, w: W / 2 - 4, h: 52 }, 'breach', 'BREACH', 'B', state.breaches, PALETTE.orange);
+  divider(context, 378);
 
   const explored = world.exploredCount();
-  label(context, 'CHART', X, 398);
-  text(context, `${percent(explored, state.maze.cols * state.maze.rows)}%`, X + W, 398, {
+  label(context, 'CHART', X, 402);
+  compass(context, X + W - 62, 398, 9);
+  text(context, `${percent(explored, state.maze.cols * state.maze.rows)}%`, X + W, 402, {
     size: 10,
     weight: '600',
     family: '"Cascadia Mono", Consolas, monospace',
     color: PALETTE.muted,
     align: 'right',
   });
-  const mapRect = { x: X, y: 408, w: W, h: 220 };
+  const mapRect = { x: X, y: 412, w: W, h: 216 };
   context.fillStyle = '#060b15';
   roundRect(context, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 10);
   context.fill();
   context.strokeStyle = PALETTE.panelEdge;
   context.lineWidth = 1;
   context.stroke();
+  marginTicks(context, mapRect);
   drawMinimap(context, world, mapRect, ui.time ?? 0);
   ui.hit.push({ kind: 'minimap', ...mapRect });
+
+  text(context, `SEED ${seedCode(state.seed)}`, X, 650, {
+    size: 9,
+    weight: '600',
+    family: '"Cascadia Mono", Consolas, monospace',
+    color: PALETTE.faint,
+  });
   if (state.waypoint) {
-    spaced(context, 'PIN SET · CLICK CHART TO CLEAR', X, 660, { size: 7.5, weight: '600', color: PALETTE.white, spacing: 1.2 });
-  } else {
-    spaced(context, 'CLICK CHART TO PIN A ROUTE', X, 660, { size: 7.5, weight: '600', color: PALETTE.faint, spacing: 1.2 });
+    spaced(context, 'PIN SET', X + W, 650, { size: 8, weight: '700', color: PALETTE.white, align: 'right', spacing: 1.2 });
   }
 
   const hints = [
     ['MOVE', 'WASD / ARROWS'],
-    ['PAUSE', 'P'],
-    ['MUTE', ui.muted ? 'M · OFF' : 'M · ON'],
+    ['PAUSE', 'P · MUTE M'],
+    ['CHART', 'CLICK TO PIN'],
   ];
-  let hy = 668;
+  let hy = 674;
   for (const [key, value] of hints) {
     spaced(context, key, X, hy, { size: 7.5, weight: '700', color: PALETTE.faint, spacing: 1.2 });
     text(context, value, X + 52, hy, { size: 9, weight: '600', color: PALETTE.muted });
     hy += 14;
-  }
-  if (ui.best > 0) {
-    text(context, `BEST ${formatNumber(ui.best)}`, X + W, 710, {
-      size: 9,
-      weight: '600',
-      family: '"Cascadia Mono", Consolas, monospace',
-      color: PALETTE.faint,
-      align: 'right',
-    });
   }
 }

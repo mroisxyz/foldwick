@@ -3,6 +3,8 @@
 // frames is neither lost nor counted twice. Pointer clicks are queued with logical canvas
 // coordinates for the buttons and the chart.
 
+import { INPUT_BUFFER } from './config.js';
+
 export const ACTION_CONFIRM = 1;
 export const ACTION_PAUSE = 2;
 export const ACTION_FLARE = 4;
@@ -35,6 +37,8 @@ const ACTION_KEYS = {
 export function createInput(target, toLogical) {
   const heldDirections = [];
   let actions = 0;
+  let buffered = null;
+  let bufferedAt = 0;
   const clicks = [];
   const pointer = { x: -1, y: -1 };
 
@@ -50,6 +54,8 @@ export function createInput(target, toLogical) {
       if (!heldDirections.some((entry) => entry.code === event.code)) {
         heldDirections.push({ code: event.code, x: direction.x, y: direction.y });
       }
+      buffered = { x: direction.x, y: direction.y };
+      bufferedAt = performance.now();
       event.preventDefault();
       return;
     }
@@ -70,6 +76,7 @@ export function createInput(target, toLogical) {
   // A key released while the tab is hidden never sends keyup: let go of everything on blur.
   window.addEventListener('blur', () => {
     heldDirections.length = 0;
+    buffered = null;
   });
 
   target.addEventListener('pointermove', (event) => {
@@ -90,11 +97,14 @@ export function createInput(target, toLogical) {
   target.addEventListener('contextmenu', (event) => event.preventDefault());
 
   return {
-    /** The most recently pressed held direction, or null. */
+    /** The most recently pressed held direction, or the last one for a short buffer after release. */
     direction() {
-      if (heldDirections.length === 0) return null;
-      const last = heldDirections[heldDirections.length - 1];
-      return { x: last.x, y: last.y };
+      if (heldDirections.length > 0) {
+        const last = heldDirections[heldDirections.length - 1];
+        return { x: last.x, y: last.y };
+      }
+      if (buffered !== null && performance.now() - bufferedAt < INPUT_BUFFER * 1000) return buffered;
+      return null;
     },
     takeActions() {
       const taken = actions;
