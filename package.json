@@ -1,0 +1,7 @@
+{
+  "name": "foldwick",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Foldwick: a fog-of-war maze game in five folding floors."
+}

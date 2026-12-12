@@ -1,0 +1,6 @@
+out/
+qa/out/
+kit.bin
+best-maze-game-20261212-1200-kit/
+node_modules/
+*.log
