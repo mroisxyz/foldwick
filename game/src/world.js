@@ -270,6 +270,12 @@ export function updateWorld(world, dt, now) {
   }
 
   updateFox(world, dt, now);
+  if (world.screen !== SCREEN_PLAY) {
+    // The fox just reached the gate: the floor is done, nothing may hit it after the clear.
+    updateParticles(world, dt);
+    decayShake(world, dt);
+    return;
+  }
   updateBlots(world, dt, now);
   collide(world, now);
   updateParticles(world, dt);

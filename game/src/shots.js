@@ -62,7 +62,6 @@ export function stageShot(world, name, now) {
   world.startedAt = now - world.elapsed;
   if (name === 'victory') {
     world.floor = 2;
-    world.loadedLast = true;
     world.parMs = 420000;
     world.steps = 612;
     world.screen = SCREEN_VICTORY;

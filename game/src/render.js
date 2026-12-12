@@ -2,7 +2,7 @@
 // in it, wax seals, the red gate, ink blots, a pencil map that fills as the paper unfolds, and
 // the run's clock and step count. Every shape is drawn from code - no image is ever loaded.
 
-import { LEVELS, PALETTE } from './config.js';
+import { LEVELS, PALETTE, STEP_MS } from './config.js';
 import { SCREEN_CLEAR, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, SCREEN_VICTORY, mapPercent, shakeOffset } from './world.js';
 
 /** How wide one maze tile is drawn, in CSS pixels, before the camera clamps. */
@@ -434,7 +434,7 @@ export function createRenderer(canvas) {
     const cx = camera.ox + (p.px + 0.5) * TILE;
     const cy = camera.oy + (p.py + 0.5) * TILE;
     const moving = p.moving;
-    const t = moving ? p.moveT / 110 : 0;
+    const t = moving ? p.moveT / STEP_MS : 0;
     const bob = moving ? Math.sin(t * Math.PI) * 3 : Math.sin(now * 0.003) * 1.4;
     const facingLeft = p.facing.x < 0;
     ctx.save();
