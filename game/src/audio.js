@@ -96,6 +96,9 @@ export function createAudio() {
         tone(150, 0.22, { type: 'square', gain: 0.035 });
         tone(120, 0.3, { type: 'square', gain: 0.025, delay: 0.1 });
         break;
+      case 'hollow':
+        tone(110, 0.22, { type: 'triangle', gain: 0.022, slide: -25 });
+        break;
       case 'open':
         tone(440, 0.3, { type: 'sine', gain: 0.04 });
         tone(660, 0.4, { type: 'sine', gain: 0.035, delay: 0.1 });

@@ -38,6 +38,7 @@ export const SCORE = {
   floorBase: 1200,
   perRelic: 200,
   perSecondPar: 12,
+  perStep: 1,
   minFloor: 100,
 };
 

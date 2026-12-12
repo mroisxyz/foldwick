@@ -98,7 +98,7 @@ function drawPaused(context, ui) {
 function drawClear(context, world, ui) {
   const state = world.state;
   dim(context, 0.7);
-  const card = { x: 386, y: 112, w: 508, h: 496 };
+  const card = { x: 386, y: 96, w: 508, h: 528 };
   context.fillStyle = PALETTE.panel;
   roundRect(context, card.x, card.y, card.w, card.h, 20);
   context.fill();
@@ -107,8 +107,8 @@ function drawClear(context, world, ui) {
   context.stroke();
   const cx = FIELD.width / 2;
 
-  spaced(context, `FLOOR ${state.floor + 1} CLEARED`, cx, 176, { size: 20, weight: '700', color: PALETTE.text, align: 'center', spacing: 4 });
-  text(context, state.exitOpen ? 'The door gave way.' : 'A way through.', cx, 200, { size: 13, color: PALETTE.muted, align: 'center' });
+  spaced(context, `FLOOR ${state.floor + 1} CLEARED`, cx, 160, { size: 20, weight: '700', color: PALETTE.text, align: 'center', spacing: 4 });
+  text(context, state.exitOpen ? 'The door gave way.' : 'A way through.', cx, 184, { size: 13, color: PALETTE.muted, align: 'center' });
 
   const color = gradeColor(state.grade);
   context.save();
@@ -117,21 +117,22 @@ function drawClear(context, world, ui) {
   context.strokeStyle = color;
   context.lineWidth = 2;
   context.beginPath();
-  context.arc(cx, 274, 52, 0, Math.PI * 2);
+  context.arc(cx, 250, 52, 0, Math.PI * 2);
   context.stroke();
   context.restore();
-  text(context, state.grade, cx, 292, { size: 52, weight: '700', family: 'Georgia, serif', color, align: 'center' });
+  text(context, state.grade, cx, 268, { size: 52, weight: '700', family: 'Georgia, serif', color, align: 'center' });
 
   const relicBonus = state.relicsTaken * SCORE.perRelic;
-  const timeBonus = state.floorScore - SCORE.floorBase - relicBonus;
+  const timeBonus = state.floorScore - SCORE.floorBase - relicBonus + state.stepTax;
   const rows = [
     ['BASE', formatNumber(SCORE.floorBase)],
     [`RELICS × ${state.relicsTaken}`, formatSigned(relicBonus)],
     ['TIME', formatSigned(timeBonus)],
+    ['STEP TAX', formatSigned(-state.stepTax)],
     ['FLOOR TIME', formatTime(state.floorTime)],
     ['FLOOR STEPS', formatNumber(state.floorSteps)],
   ];
-  let y = 356;
+  let y = 330;
   for (const [key, value] of rows) {
     spaced(context, key, card.x + 64, y, { size: 9, weight: '700', color: PALETTE.faint, spacing: 1.6 });
     text(context, value, card.x + card.w - 64, y, {
@@ -141,7 +142,7 @@ function drawClear(context, world, ui) {
       color: PALETTE.text,
       align: 'right',
     });
-    y += 26;
+    y += 24;
   }
   context.fillStyle = PALETTE.panelEdge;
   context.fillRect(card.x + 64, y - 8, card.w - 128, 1);
@@ -153,10 +154,10 @@ function drawClear(context, world, ui) {
     color: PALETTE.mint,
     align: 'right',
   });
-  text(context, `TOTAL ${formatNumber(state.score)}`, cx, y + 56, { size: 12, color: PALETTE.muted, align: 'center' });
+  text(context, `TOTAL ${formatNumber(state.score)}`, cx, y + 54, { size: 12, color: PALETTE.muted, align: 'center' });
 
   const last = state.floor + 1 >= FLOORS.length;
-  button(context, ui, { x: cx - 130, y: 534, w: 260, h: 52 }, last ? 'FINAL RESULTS' : 'NEXT FLOOR', 'advance', { primary: true });
+  button(context, ui, { x: cx - 130, y: 548, w: 260, h: 52 }, last ? 'FINAL RESULTS' : 'NEXT FLOOR', 'advance', { primary: true });
 }
 
 function drawWin(context, world, ui) {

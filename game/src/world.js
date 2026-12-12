@@ -5,7 +5,7 @@
 
 import { FLOORS, FLARE_SIGHT, MOVE_TIME, SCORE, SIGHT } from './config.js';
 import { createRandom, seedFor } from './random.js';
-import { DIRS, cellIndex, createMaze, hasWall, inBounds } from './maze.js';
+import { DIRS, cellIndex, createMaze, hasWall, inBounds, wallCount } from './maze.js';
 
 export const EVENT = {
   MOVE: 'move',
@@ -18,6 +18,7 @@ export const EVENT = {
   OPEN: 'open',
   CLEAR: 'clear',
   WIN: 'win',
+  HOLLOW: 'hollow',
 };
 
 export const PICKUP_FLARE = 'flare';
@@ -63,6 +64,7 @@ export function createWorld(seed) {
     floorTime: 0,
     score: 0,
     floorScore: 0,
+    stepTax: 0,
     grade: 'C',
     trail: [],
     exitOpen: false,
@@ -270,7 +272,9 @@ export function createWorld(seed) {
   function finishFloor() {
     const spec = FLOORS[state.floor];
     const timeBonus = Math.max(0, Math.round((spec.par - state.floorTime) * SCORE.perSecondPar));
-    state.floorScore = Math.max(SCORE.minFloor, SCORE.floorBase + state.relicsTaken * SCORE.perRelic + timeBonus);
+    const stepTax = Math.min(state.floorSteps, 600) * SCORE.perStep;
+    state.stepTax = stepTax;
+    state.floorScore = Math.max(SCORE.minFloor, SCORE.floorBase + state.relicsTaken * SCORE.perRelic + timeBonus - stepTax);
     state.score += state.floorScore;
     state.grade = gradeFor(state.floorScore, state.floor);
     state.phase = 'clear';
@@ -303,6 +307,9 @@ export function createWorld(seed) {
     explore(p.c, p.r, SIGHT + 1);
     collect();
     pushEvent(EVENT.MOVE);
+    if (state.phase === 'play' && wallCount(state.maze, p.c, p.r) === 3 && !(p.c === state.maze.exit.c && p.r === state.maze.exit.r)) {
+      pushEvent(EVENT.HOLLOW);
+    }
     checkExit();
   }
 
