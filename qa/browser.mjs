@@ -27,7 +27,7 @@ function findChrome() {
 }
 
 function parseArgs(argv) {
-  const args = { width: 1280, height: 720, timeout: 20000, delay: 250, press: [], clicks: [], expect: null, wait: null, out: null, url: null, format: 'png', quality: 88, evalExpr: null };
+  const args = { width: 1280, height: 720, timeout: 20000, delay: 250, press: [], clicks: [], expect: null, wait: null, out: null, url: null, format: 'png', quality: 88, evalExpr: null, profile: false };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     const value = argv[i + 1];
@@ -38,6 +38,7 @@ function parseArgs(argv) {
     else if (flag === '--press') { args.press = value.split(',').filter(Boolean); i += 1; }
     else if (flag === '--click') { args.clicks.push(value); i += 1; }
     else if (flag === '--eval') { args.evalExpr = value; i += 1; }
+    else if (flag === '--profile') { args.profile = true; }
     else if (flag === '--format') { args.format = value; i += 1; }
     else if (flag === '--quality') { args.quality = Number(value); i += 1; }
     else if (flag === '--width') { args.width = Number(value); i += 1; }
@@ -163,6 +164,22 @@ async function main() {
     if (!ready) throw new Error(`timed out waiting for: ${condition}`);
     await sleep(args.delay);
 
+    let profileTop = null;
+    if (args.profile) {
+      await send('Profiler.enable');
+      await send('Profiler.start');
+      await sleep(2000);
+      const { profile } = await send('Profiler.stop');
+      const counts = new Map();
+      for (const node of profile.nodes) {
+        const name = node.callFrame.functionName || '(anonymous)';
+        const url = node.callFrame.url ? node.callFrame.url.split('/').pop() : '';
+        const key = url ? `${name} [${url}]` : name;
+        counts.set(key, (counts.get(key) ?? 0) + (node.hitCount ?? 0));
+      }
+      profileTop = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 18).map(([name, hits]) => `${name}: ${hits}`);
+    }
+
     for (const spec of args.clicks) {
       const [x, y] = spec.split(',').map(Number);
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
@@ -194,7 +211,7 @@ async function main() {
       writeFileSync(args.out, Buffer.from(shot.data, 'base64'));
     }
 
-    console.log(JSON.stringify({ title, status, errors, out: args.out, eval: evalResult }, null, 2));
+    console.log(JSON.stringify({ title, status, errors, out: args.out, eval: evalResult, profile: profileTop }, null, 2));
     if (errors.length > 0) process.exitCode = 1;
     ws.close();
   } finally {

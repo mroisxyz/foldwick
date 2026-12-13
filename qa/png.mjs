@@ -1,7 +1,7 @@
 // Minimal PNG reader for QA: 8-bit RGB/RGBA, non-interlaced, as Chromium's screenshots write.
 
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 
 export function decodePng(path) {
   const bytes = readFileSync(path);
@@ -88,4 +88,76 @@ export function downscale(image, targetWidth) {
     }
   }
   return { width, height, channels, pixels };
+}
+
+/** A new opaque RGB image filled with one colour. */
+export function blankImage(width, height, color = [20, 20, 20]) {
+  const pixels = Buffer.alloc(width * height * 3);
+  for (let i = 0; i < width * height; i += 1) {
+    pixels[i * 3] = color[0];
+    pixels[i * 3 + 1] = color[1];
+    pixels[i * 3 + 2] = color[2];
+  }
+  return { width, height, channels: 3, pixels };
+}
+
+/** Copy `source` into `target` at (x, y), converting whatever channels it has to RGB. */
+export function blit(target, source, x, y) {
+  for (let sy = 0; sy < source.height; sy += 1) {
+    const ty = y + sy;
+    if (ty < 0 || ty >= target.height) continue;
+    for (let sx = 0; sx < source.width; sx += 1) {
+      const tx = x + sx;
+      if (tx < 0 || tx >= target.width) continue;
+      const si = (sy * source.width + sx) * source.channels;
+      const ti = (ty * target.width + tx) * target.channels;
+      target.pixels[ti] = source.pixels[si];
+      target.pixels[ti + 1] = source.pixels[si + 1];
+      target.pixels[ti + 2] = source.pixels[si + 2];
+    }
+  }
+}
+
+const CRC_TABLE = new Int32Array(256);
+for (let n = 0; n < 256; n += 1) {
+  let c = n;
+  for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  CRC_TABLE[n] = c;
+}
+
+function crc32(buffer) {
+  let c = -1;
+  for (let i = 0; i < buffer.length; i += 1) c = CRC_TABLE[(c ^ buffer[i]) & 255] ^ (c >>> 8);
+  return (c ^ -1) >>> 0;
+}
+
+function chunk(type, data) {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, crc]);
+}
+
+/** Encode an 8-bit RGB image as a non-interlaced PNG. */
+export function encodePng(image) {
+  const { width, height, pixels } = image;
+  const stride = width * 3;
+  const raw = Buffer.alloc((stride + 1) * height);
+  for (let y = 0; y < height; y += 1) {
+    raw[y * (stride + 1)] = 0;
+    pixels.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
 }

@@ -141,7 +141,47 @@ assert.equal(tools.setWaypoint(tools.state.maze.start.c + 1, tools.state.maze.st
 assert.equal(tools.setWaypoint(tools.state.maze.start.c + 1, tools.state.maze.start.r), 'clear', 'waypoint clears');
 console.log('tools: flare, breach and waypoint behave');
 
-// 3. Every screenshot scene stages and lands on a screen.
+// 3. Floor one teaches: the hints exist, and using the thing retires its hint.
+function walkToCell(world, cell) {
+  for (let i = 0; i < 5000; i += 1) {
+    const state = world.state;
+    if (state.phase !== 'play') return false;
+    const from = effectiveCell(state);
+    const path = pathBetween(state.maze, from, cell, {});
+    if (path.length <= 1) return true;
+    world.step(STEP, { x: path[1].c - from.c, y: path[1].r - from.r });
+  }
+  return false;
+}
+
+const teach = createWorld(123);
+assert.equal(teach.state.folds.length, 1, 'floor one has a fold');
+assert.equal(teach.state.hints.length, 3, 'floor one shows three hints');
+const breachHint = teach.state.hints.find((hint) => hint.kind === 'breach');
+assert.ok(breachHint, 'a breach hint exists');
+assert.ok(walkToCell(teach, { c: breachHint.c, r: breachHint.r }), 'walk to the breach hint');
+while (teach.state.player.moving) teach.step(STEP, null);
+teach.step(STEP, { x: breachHint.dx, y: breachHint.dy });
+assert.equal(teach.useBreach(), true, 'the hinted wall breaches');
+assert.equal(breachHint.done, true, 'the breach hint retires');
+
+const foldHint = teach.state.hints.find((hint) => hint.kind === 'fold');
+assert.ok(foldHint, 'a fold hint exists');
+assert.ok(walkToCell(teach, { c: foldHint.c, r: foldHint.r }), 'walk to the fold hint');
+while (teach.state.player.moving) teach.step(STEP, null);
+let pushed = false;
+for (const dir of DIRS) {
+  if (!inBounds(teach.state.maze, teach.state.player.c + dir.dx, teach.state.player.r + dir.dy)) {
+    teach.step(STEP, { x: dir.dx, y: dir.dy });
+    pushed = true;
+    break;
+  }
+}
+assert.equal(pushed, true, 'the fold hint is on a margin');
+assert.equal(foldHint.done, true, 'the fold hint retires');
+console.log('floor one: three hints, breach and fold retire them');
+
+// 4. Every screenshot scene stages and lands on a screen.
 for (const name of ['run', 'door', 'deep', 'folio', 'grand', 'fold', 'ink', 'flare', 'clear', 'win']) {
   const sceneWorld = createWorld(7);
   const ui = { snapCamera: true, time: 0 };

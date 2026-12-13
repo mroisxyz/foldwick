@@ -6,3 +6,5 @@ node_modules/
 *.log
 report/
 
+qa/contact-sheet-preview.png
+

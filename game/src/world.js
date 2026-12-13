@@ -109,6 +109,7 @@ export function createWorld(seed) {
     guidePath: [],
     guideTimer: 0,
     waypoint: null,
+    hints: [],
     events: [],
   };
 
@@ -264,6 +265,30 @@ export function createWorld(seed) {
     };
     state.visited[cellIndex(maze, start.c, start.r)] = 1;
     explore(start.c, start.r, SIGHT + 1);
+
+    // The first floor teaches by pointing, once, at each thing it has: relic, breach, fold.
+    state.hints = [];
+    if (index === 0) {
+      const relic = state.relics[0];
+      if (relic) state.hints.push({ kind: 'relic', c: relic.c, r: relic.r, label: 'RELIC', done: false, phase: 0 });
+      const fold = state.folds[0];
+      if (fold) state.hints.push({ kind: 'fold', c: fold.a.c, r: fold.a.r, label: 'FOLD', done: false, phase: 1.7 });
+      const goal = relic ?? maze.exit;
+      const path = pathBetween(maze, start, goal, { links: state.links });
+      for (const cell of path) {
+        let dir = null;
+        for (const d of DIRS) {
+          if (!inBounds(maze, cell.c + d.dx, cell.r + d.dy)) continue;
+          if (!hasWall(maze, cell.c, cell.r, d.bit)) continue;
+          dir = d;
+          break;
+        }
+        if (dir) {
+          state.hints.push({ kind: 'breach', c: cell.c, r: cell.r, dx: dir.dx, dy: dir.dy, label: '[B]', done: false, phase: 3.2 });
+          break;
+        }
+      }
+    }
   }
 
   function startMove(dir) {
@@ -310,6 +335,7 @@ export function createWorld(seed) {
       explore(p.c, p.r, SIGHT + 1);
       collect();
       pushEvent(EVENT.FOLD);
+      for (const hint of state.hints) if (hint.kind === 'fold') hint.done = true;
       checkExit();
       return true;
     }
@@ -354,6 +380,7 @@ export function createWorld(seed) {
       if (relic.taken || relic.c !== p.c || relic.r !== p.r) continue;
       relic.taken = true;
       state.relicsTaken += 1;
+      for (const hint of state.hints) if (hint.kind === 'relic') hint.done = true;
       pushEvent(EVENT.RELIC);
       burst(p.x, p.y, '#ff8f70', 18, 1);
       if (state.relicsTaken >= state.relicsTotal) {
@@ -597,6 +624,7 @@ export function createWorld(seed) {
     state.message = 'Breach! A new way opens.';
     state.messageT = 1.8;
     pushEvent(EVENT.BREACH);
+    for (const hint of state.hints) if (hint.kind === 'breach') hint.done = true;
     return true;
   }
 

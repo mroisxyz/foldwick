@@ -4,7 +4,8 @@
 //
 //   node qa/legibility.mjs qa/out/review-1-escape.png
 
-import { decodePng, downscale } from './png.mjs';
+import { writeFileSync } from 'node:fs';
+import { blankImage, blit, decodePng, downscale, encodePng } from './png.mjs';
 
 function luminance(image, x, y) {
   const i = (y * image.width + x) * image.channels;
@@ -57,14 +58,32 @@ function stats(image, x0, y0, x1, y1) {
   };
 }
 
-for (const path of process.argv.slice(2)) {
-  const image = decodePng(path);
+const paths = process.argv.slice(2);
+const images = paths.map((path) => ({ path, image: decodePng(path) }));
+
+// The judge's contact sheet: the cover large, then every shot as a small thumbnail beneath it.
+const sheet = blankImage(1280, 900, [24, 22, 20]);
+blit(sheet, downscale(images[0].image, 768), 40, 36);
+let thumbX = 40;
+for (const { image } of images) {
+  blit(sheet, downscale(image, 280), thumbX, 540);
+  thumbX += 300;
+}
+writeFileSync('qa/contact-sheet-preview.png', encodePng(sheet));
+console.log(`contact sheet: qa/contact-sheet-preview.png (${sheet.width}x${sheet.height}, cover 768px, four thumbnails 280px)`);
+
+for (const { path, image } of images) {
   const small = downscale(image, 768);
+  const thumb = downscale(image, 280);
   const mazeX = Math.round(900 * (small.width / 1280));
   const panelX = Math.round(916 * (small.width / 1280));
+  const tmazeX = Math.round(900 * (thumb.width / 1280));
+  const tpanelX = Math.round(916 * (thumb.width / 1280));
   console.log(path);
-  console.log('  full 1280 whole ', JSON.stringify(stats(image, 0, 0, image.width, image.height)));
   console.log('  768   whole   ', JSON.stringify(stats(small, 0, 0, small.width, small.height)));
   console.log('  768   maze    ', JSON.stringify(stats(small, 0, 0, mazeX, small.height)));
   console.log('  768   panel   ', JSON.stringify(stats(small, panelX, 0, small.width, small.height)));
+  console.log('  280   whole   ', JSON.stringify(stats(thumb, 0, 0, thumb.width, thumb.height)));
+  console.log('  280   maze    ', JSON.stringify(stats(thumb, 0, 0, tmazeX, thumb.height)));
+  console.log('  280   panel   ', JSON.stringify(stats(thumb, tpanelX, 0, thumb.width, thumb.height)));
 }

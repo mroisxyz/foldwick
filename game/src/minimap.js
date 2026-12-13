@@ -44,7 +44,7 @@ export function drawMinimap(context, world, rect, time) {
   context.beginPath();
   context.rect(rect.x, rect.y, rect.w, rect.h);
   context.clip();
-  context.fillStyle = '#060b15';
+  context.fillStyle = '#a98f63';
   context.fillRect(rect.x, rect.y, rect.w, rect.h);
 
   for (let r = 0; r < maze.rows; r += 1) {
@@ -53,13 +53,13 @@ export function drawMinimap(context, world, rect, time) {
       if (!state.explored[index]) continue;
       const x = ox + c * size;
       const y = oy + r * size;
-      context.fillStyle = state.visited[index] ? '#1b2c4c' : '#132039';
+      context.fillStyle = state.visited[index] ? '#efdcb0' : '#dfc99f';
       context.fillRect(x, y, size, size);
     }
   }
 
   // Walls between explored cells, thin so the chart reads as a map rather than a grid.
-  context.strokeStyle = 'rgba(110, 140, 190, 0.5)';
+  context.strokeStyle = 'rgba(90, 66, 41, 0.55)';
   context.lineWidth = Math.max(0.6, size * 0.09);
   context.beginPath();
   for (let r = 0; r < maze.rows; r += 1) {
@@ -89,7 +89,7 @@ export function drawMinimap(context, world, rect, time) {
 
   // The trail, faintly, so the chart shows where you have already been.
   if (state.trail.length > 1) {
-    context.strokeStyle = 'rgba(255, 210, 122, 0.16)';
+    context.strokeStyle = 'rgba(90, 66, 41, 0.18)';
     context.lineWidth = Math.max(1, size * 0.16);
     context.beginPath();
     for (let i = 0; i < state.trail.length; i += 1) {
@@ -115,8 +115,8 @@ export function drawMinimap(context, world, rect, time) {
     const seal = state.seals.find((entry) => entry.gate === gate.id);
     if (seal && !seal.taken && explored(seal.c, seal.r)) {
       const point = at(seal.c, seal.r);
-      dashedLine(context, point.x, point.y, mid.x, mid.y, gate.open ? 'rgba(224, 87, 79, 0.25)' : 'rgba(224, 87, 79, 0.7)');
-      context.fillStyle = gate.open ? 'rgba(224, 87, 79, 0.4)' : PALETTE.wax;
+      dashedLine(context, point.x, point.y, mid.x, mid.y, gate.open ? 'rgba(207, 74, 62, 0.25)' : 'rgba(207, 74, 62, 0.75)');
+      context.fillStyle = gate.open ? 'rgba(207, 74, 62, 0.4)' : PALETTE.wax;
       context.beginPath();
       context.arc(point.x, point.y, Math.max(2, size * 0.24), 0, Math.PI * 2);
       context.fill();
@@ -129,10 +129,10 @@ export function drawMinimap(context, world, rect, time) {
     const b = at(fold.b.c, fold.b.r);
     const seenA = explored(fold.a.c, fold.a.r);
     const seenB = explored(fold.b.c, fold.b.r);
-    if (seenA && seenB) dashedLine(context, a.x, a.y, b.x, b.y, 'rgba(232, 194, 122, 0.55)', [2, 3]);
+    if (seenA && seenB) dashedLine(context, a.x, a.y, b.x, b.y, 'rgba(138, 95, 31, 0.6)', [2, 3]);
     for (const [point, seen] of [[a, seenA], [b, seenB]]) {
       if (!seen) continue;
-      context.strokeStyle = PALETTE.gold;
+      context.strokeStyle = '#8a5f1f';
       context.lineWidth = 1;
       context.beginPath();
       context.arc(point.x, point.y, Math.max(2.4, size * 0.3), 0, Math.PI * 2);
@@ -142,7 +142,7 @@ export function drawMinimap(context, world, rect, time) {
 
   // Blot patrols: the loop they keep and where the blot is now.
   for (const sentinel of state.sentinels) {
-    context.strokeStyle = 'rgba(194, 58, 99, 0.45)';
+    context.strokeStyle = 'rgba(120, 30, 55, 0.5)';
     context.lineWidth = 1;
     context.setLineDash([2, 3]);
     context.beginPath();
@@ -190,7 +190,7 @@ export function drawMinimap(context, world, rect, time) {
 
   // The guiding thread once the door is open, mint on the chart.
   if (state.exitOpen && state.guidePath.length > 1) {
-    context.strokeStyle = 'rgba(99, 245, 200, 0.3)';
+    context.strokeStyle = 'rgba(31, 143, 116, 0.45)';
     context.lineWidth = 1;
     context.setLineDash([1.5, 2.5]);
     context.beginPath();
@@ -205,7 +205,7 @@ export function drawMinimap(context, world, rect, time) {
 
   // The climax route, gilded, while it lasts.
   if (state.climaxT > 0 && state.climaxPath.length > 1) {
-    context.strokeStyle = `rgba(255, 230, 168, ${Math.min(1, state.climaxT / 2) * 0.7})`;
+    context.strokeStyle = `rgba(138, 95, 31, ${Math.min(1, state.climaxT / 2) * 0.8})`;
     context.lineWidth = 1.2;
     context.setLineDash([2, 2]);
     context.beginPath();
@@ -221,7 +221,7 @@ export function drawMinimap(context, world, rect, time) {
   // The exit is marked whether or not the wisp has found it: a diamond with a soft halo.
   const exit = at(maze.exit.c, maze.exit.r);
   const pulse = 0.6 + 0.4 * Math.sin(time * 3);
-  context.fillStyle = state.exitOpen ? PALETTE.mint : PALETTE.amberSoft;
+  context.fillStyle = state.exitOpen ? '#1f8f74' : '#a05a1a';
   context.globalAlpha = 0.25 * pulse;
   context.beginPath();
   context.arc(exit.x, exit.y, size * 1.5, 0, Math.PI * 2);
@@ -231,13 +231,13 @@ export function drawMinimap(context, world, rect, time) {
   context.translate(exit.x, exit.y);
   context.rotate(Math.PI / 4);
   const diamond = Math.max(2.4, size * 0.3);
-  context.fillStyle = state.exitOpen ? PALETTE.mint : PALETTE.amberSoft;
+  context.fillStyle = state.exitOpen ? '#1f8f74' : '#a05a1a';
   context.fillRect(-diamond, -diamond, diamond * 2, diamond * 2);
   context.restore();
 
   if (state.flareT > 0) {
     const progress = 1 - state.flareT / 0.9;
-    context.strokeStyle = `rgba(255, 210, 122, ${state.flareT})`;
+    context.strokeStyle = `rgba(160, 100, 30, ${state.flareT})`;
     context.lineWidth = 1.4;
     context.beginPath();
     context.arc(ox + state.flareX * size, oy + state.flareY * size, 6 + progress * 120, 0, Math.PI * 2);
@@ -246,13 +246,13 @@ export function drawMinimap(context, world, rect, time) {
 
   if (state.waypoint) {
     const point = at(state.waypoint.c, state.waypoint.r);
-    context.strokeStyle = PALETTE.white;
+    context.strokeStyle = PALETTE.inkBrown;
     context.lineWidth = 1.2;
     context.beginPath();
     context.moveTo(point.x - 2, point.y + 4);
     context.lineTo(point.x - 2, point.y - 4);
     context.stroke();
-    context.fillStyle = PALETTE.white;
+    context.fillStyle = PALETTE.inkBrown;
     context.beginPath();
     context.moveTo(point.x - 2, point.y - 4);
     context.lineTo(point.x + 4, point.y - 1.5);
@@ -262,11 +262,11 @@ export function drawMinimap(context, world, rect, time) {
   }
 
   const player = at(state.player.x - 0.5, state.player.y - 0.5);
-  context.fillStyle = 'rgba(255, 210, 122, 0.28)';
+  context.fillStyle = 'rgba(180, 95, 31, 0.28)';
   context.beginPath();
   context.arc(player.x, player.y, Math.max(4, size * 0.6), 0, Math.PI * 2);
   context.fill();
-  context.fillStyle = PALETTE.amber;
+  context.fillStyle = '#b45f1f';
   context.beginPath();
   context.arc(player.x, player.y, Math.max(2, size * 0.24), 0, Math.PI * 2);
   context.fill();

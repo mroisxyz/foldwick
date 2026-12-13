@@ -33,7 +33,7 @@ Wrong turns cost time, steps and score. Leftover flares and breach charges pay a
 
 ## The five floors
 
-1. **The Opening Leaf** - the classic loop: relics, flare, breach.
+1. **The Opening Leaf** - the classic loop plus a first fold, with diegetic hints that retire as you use them.
 2. **Wax Seals & Gates** - a wax seal melts the crimson gate that shuts the road.
 3. **Margin Folds** - step into a gilded tear and push at the page's edge to slip to its pair.
 4. **Creeping Ink** - a blot patrols its loop; a touch costs six seconds, a knock-back and your lamplight.
@@ -52,7 +52,7 @@ Wrong turns cost time, steps and score. Leftover flares and breach charges pay a
 
 The maze is carved by a seeded randomised depth-first walk. `floorPlan.js` then lays relics, wax gates, fold portals and blot loops on it, and checks the result with a key closure (walk what you can reach, open every seal you can reach, walk again) before accepting a layout. Higher floors are larger, add loops, and add one more mechanic.
 
-Movement is a fixed 60 Hz grid step with smooth interpolation and a ~120 ms turn buffer. The lamplight is a real 2D raycast visibility polygon composited as a half-resolution lightmap, so shadows wrap around corners and the frame still runs at 60 FPS on the largest floor. Every sound is synthesised with oscillators and noise; the ambient bed swells when the last relic opens the door.
+Movement is a fixed 60 Hz grid step with smooth interpolation and a ~120 ms turn buffer. The scene is an illuminated parchment sheet on a walnut desk: the lamplight is a real 2D raycast visibility polygon composited as a half-resolution lightmap, so shadows wrap around corners and the frame still runs at 60 FPS on the largest floor. Every sound is synthesised with oscillators and noise; the ambient bed swells when the last relic opens the door.
 
 ```sh
 node qa/headless.mjs      # play every floor to the win
