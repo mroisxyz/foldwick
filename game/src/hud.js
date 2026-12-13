@@ -26,8 +26,8 @@ function label(context, value, x, y, color = PALETTE.muted) {
 }
 
 function statColumn(context, name, value, x, y) {
-  label(context, name, x, y);
-  text(context, value, x, y + 29, { size: 26, weight: '600', family: '"Cascadia Mono", Consolas, monospace', color: PALETTE.text });
+  spaced(context, name, x, y, { size: 10, weight: '600', color: PALETTE.muted, spacing: 1.8 });
+  text(context, value, x, y + 31, { size: 30, weight: '600', family: '"Cascadia Mono", Consolas, monospace', color: PALETTE.text });
 }
 
 function toolButton(context, ui, rect, kind, name, key, count, color) {
@@ -163,7 +163,7 @@ export function drawHud(context, world, ui) {
     roundRect(context, px, 106, 18, 6, 3);
     context.fill();
   }
-  text(context, spec.name, X, 136, { size: 12, family: 'Georgia, serif', color: PALETTE.gold });
+  text(context, spec.name, X, 136, { size: 13, family: 'Georgia, serif', color: PALETTE.gold });
   divider(context, 148);
 
   statColumn(context, 'TIME', formatTime(state.time), X, 170);

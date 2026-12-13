@@ -36,7 +36,7 @@ function clamp(value, low, high) {
 
 function shadeIndex(distance) {
   const glow = clamp(1 - distance / (SIGHT + 2), 0, 1);
-  return Math.max(3, Math.round(glow * 15));
+  return Math.max(5, Math.round(glow * 15));
 }
 
 function cameraTarget(state) {
@@ -238,24 +238,24 @@ function drawSeals(context, state, camera, time) {
       context.strokeStyle = 'rgba(224, 87, 79, 0.3)';
       context.lineWidth = 1.5;
       context.beginPath();
-      context.arc(x, y, 9, 0, Math.PI * 2);
+      context.arc(x, y, 11, 0, Math.PI * 2);
       context.stroke();
     } else {
       context.shadowColor = PALETTE.wax;
-      context.shadowBlur = 16;
+      context.shadowBlur = 22;
       context.fillStyle = PALETTE.wax;
       context.beginPath();
-      context.arc(x, y, 9, 0, Math.PI * 2);
+      context.arc(x, y, 12, 0, Math.PI * 2);
       context.fill();
       context.shadowBlur = 0;
       context.strokeStyle = PALETTE.waxDark;
-      context.lineWidth = 1.6;
+      context.lineWidth = 1.8;
       context.beginPath();
-      context.arc(x, y, 5.5, 0, Math.PI * 2);
+      context.arc(x, y, 7, 0, Math.PI * 2);
       context.stroke();
       context.fillStyle = '#ffd9cf';
       context.beginPath();
-      context.arc(x - 2.5, y - 2.5, 1.6, 0, Math.PI * 2);
+      context.arc(x - 3, y - 3, 2, 0, Math.PI * 2);
       context.fill();
     }
     context.restore();
@@ -277,21 +277,21 @@ function drawFolds(context, state, camera, time) {
       context.lineWidth = 1.6;
       context.setLineDash([3, 3]);
       context.beginPath();
-      context.arc(0, 0, 13 + pulse * 2, 0, Math.PI * 2);
+      context.arc(0, 0, 16 + pulse * 3, 0, Math.PI * 2);
       context.stroke();
       context.setLineDash([]);
       context.beginPath();
       const tears = 7;
       for (let i = 0; i <= tears; i += 1) {
         const angle = -0.9 + (i / tears) * 1.8;
-        const radius = i % 2 === 0 ? 11 : 6;
+        const radius = i % 2 === 0 ? 14 : 8;
         const px = Math.cos(angle) * radius;
         const py = Math.sin(angle) * radius;
         if (i === 0) context.moveTo(px, py);
         else context.lineTo(px, py);
       }
       context.stroke();
-      setFont(context, 8, '700', 'Georgia, serif');
+      setFont(context, 9, '700', 'Georgia, serif');
       context.fillStyle = PALETTE.gold;
       context.textAlign = 'center';
       context.textBaseline = 'middle';
@@ -324,12 +324,12 @@ function drawRelic(context, relic, camera, time) {
   context.translate(x, y);
   context.rotate(Math.PI / 4);
   context.shadowColor = PALETTE.coral;
-  context.shadowBlur = 18;
+  context.shadowBlur = 26;
   context.fillStyle = PALETTE.coral;
-  context.fillRect(-7, -7, 14, 14);
+  context.fillRect(-8.5, -8.5, 17, 17);
   context.shadowBlur = 0;
   context.fillStyle = '#ffe3d9';
-  context.fillRect(-2.5, -2.5, 5, 5);
+  context.fillRect(-3, -3, 6, 6);
   context.restore();
 }
 
@@ -380,31 +380,49 @@ function drawExit(context, state, camera, time) {
   const pulse = 0.5 + 0.5 * Math.sin(time * 3);
   context.save();
   context.translate(x, y);
+
+  // A tall beacon: the exit should be the brightest thing in a shrunken screenshot.
+  const beam = context.createLinearGradient(0, -12, 0, -78);
+  beam.addColorStop(0, state.exitOpen ? 'rgba(99, 245, 200, 0.32)' : 'rgba(240, 163, 92, 0.26)');
+  beam.addColorStop(1, 'rgba(99, 245, 200, 0)');
+  context.fillStyle = beam;
+  context.fillRect(-7, -78, 14, 66);
+
   context.shadowColor = color;
-  context.shadowBlur = 22 + pulse * 12;
+  context.shadowBlur = 30 + pulse * 14;
   context.strokeStyle = color;
+  context.fillStyle = color;
   context.lineWidth = 2.5;
   context.beginPath();
-  context.arc(0, 0, 17 + pulse * 3, 0, Math.PI * 2);
-  context.globalAlpha = 0.45;
+  context.arc(0, 0, 24 + pulse * 4, 0, Math.PI * 2);
+  context.globalAlpha = 0.4;
   context.stroke();
   context.globalAlpha = 1;
+  for (let i = 0; i < 8; i += 1) {
+    const angle = (i / 8) * Math.PI * 2 + time * 0.15;
+    context.beginPath();
+    context.moveTo(Math.cos(angle) * 28, Math.sin(angle) * 28);
+    context.lineTo(Math.cos(angle) * (35 + pulse * 4), Math.sin(angle) * (35 + pulse * 4));
+    context.stroke();
+  }
+
   context.fillStyle = 'rgba(6, 12, 22, 0.92)';
-  roundRect(context, -10, -13, 20, 26, 6);
+  roundRect(context, -12, -16, 24, 32, 7);
   context.fill();
   context.stroke();
   if (state.exitOpen) {
+    context.lineWidth = 2.5;
     context.beginPath();
-    context.moveTo(-4, 0);
-    context.lineTo(-1, 4);
-    context.lineTo(5, -4);
+    context.moveTo(-5, 0);
+    context.lineTo(-1, 5);
+    context.lineTo(6, -5);
     context.stroke();
   } else {
-    context.lineWidth = 1.6;
+    context.lineWidth = 1.8;
     for (let i = -1; i <= 1; i += 1) {
       context.beginPath();
-      context.moveTo(-6, i * 6);
-      context.lineTo(6, i * 6);
+      context.moveTo(-7, i * 7);
+      context.lineTo(7, i * 7);
       context.stroke();
     }
   }
@@ -416,23 +434,23 @@ function drawExit(context, state, camera, time) {
     context.globalAlpha = Math.max(0, 1 - t / 3.6) * 0.8;
     context.lineWidth = 2;
     context.beginPath();
-    context.arc(x, y, 22 + t * 22, 0, Math.PI * 2);
+    context.arc(x, y, 26 + t * 24, 0, Math.PI * 2);
     context.stroke();
     for (let i = 0; i < 6; i += 1) {
       const angle = i * 1.047 + t * 0.8;
-      const radius = 10 + t * 16;
+      const radius = 12 + t * 18;
       context.fillStyle = i % 2 === 0 ? PALETTE.gold : PALETTE.mint;
       context.fillRect(x + Math.cos(angle) * radius - 1.5, y + Math.sin(angle) * radius - 1.5, 3, 3);
     }
     context.restore();
   }
-  spaced(context, 'EXIT', x, y + 30, {
-    size: 9,
+  spaced(context, 'EXIT', x, y + 38, {
+    size: 10,
     weight: '700',
     color,
     align: 'center',
-    spacing: 1.6,
-    alpha: 0.85,
+    spacing: 1.8,
+    alpha: 0.95,
   });
 }
 
@@ -444,19 +462,19 @@ function drawSentinels(context, state, camera, time) {
     const y = (from.r + 0.5 + (to.r - from.r) * sentinel.frac) * CELL - camera.y;
     const wobble = Math.sin(time * 5 + sentinel.phase) * 1.8;
     context.save();
-    const glow = context.createRadialGradient(x, y, 2, x, y, 30);
-    glow.addColorStop(0, 'rgba(194, 58, 99, 0.55)');
+    const glow = context.createRadialGradient(x, y, 2, x, y, 42);
+    glow.addColorStop(0, 'rgba(194, 58, 99, 0.6)');
     glow.addColorStop(1, 'rgba(194, 58, 99, 0)');
     context.fillStyle = glow;
     context.beginPath();
-    context.arc(x, y, 30, 0, Math.PI * 2);
+    context.arc(x, y, 42, 0, Math.PI * 2);
     context.fill();
     context.fillStyle = sentinel.hitFlash > 0 ? '#ffe3ea' : PALETTE.blot;
     for (let i = 0; i < 4; i += 1) {
       const angle = time * 1.4 + sentinel.phase + i * 1.57;
-      const radius = i === 0 ? 7 : 4.5;
+      const radius = i === 0 ? 9 : 5.5;
       context.beginPath();
-      context.arc(x + Math.cos(angle) * (i === 0 ? 0 : 4) + wobble, y + Math.sin(angle) * (i === 0 ? 0 : 4), radius, 0, Math.PI * 2);
+      context.arc(x + Math.cos(angle) * (i === 0 ? 0 : 5) + wobble, y + Math.sin(angle) * (i === 0 ? 0 : 5), radius, 0, Math.PI * 2);
       context.fill();
     }
     context.strokeStyle = 'rgba(194, 58, 99, 0.6)';
@@ -465,13 +483,13 @@ function drawSentinels(context, state, camera, time) {
       const angle = i * 1.26 + time * 0.6;
       context.beginPath();
       context.moveTo(x, y);
-      context.quadraticCurveTo(x + Math.cos(angle) * 12, y + Math.sin(angle) * 12, x + Math.cos(angle + 0.5) * 19, y + Math.sin(angle + 0.5) * 19);
+      context.quadraticCurveTo(x + Math.cos(angle) * 15, y + Math.sin(angle) * 15, x + Math.cos(angle + 0.5) * 24, y + Math.sin(angle + 0.5) * 24);
       context.stroke();
     }
     context.fillStyle = '#12040a';
     context.beginPath();
-    context.arc(x - 1.6, y - 1, 1.5, 0, Math.PI * 2);
-    context.arc(x + 1.6, y - 1, 1.5, 0, Math.PI * 2);
+    context.arc(x - 2, y - 1, 1.8, 0, Math.PI * 2);
+    context.arc(x + 2, y - 1, 1.8, 0, Math.PI * 2);
     context.fill();
     context.restore();
   }
@@ -502,7 +520,33 @@ function drawRings(context, state, camera) {
   context.globalAlpha = 1;
 }
 
-function drawClimax(context, state, camera, time) {
+function chevron(context, x, y, angle, color, size) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(angle);
+  context.fillStyle = color;
+  context.beginPath();
+  context.moveTo(size, 0);
+  context.lineTo(-size * 0.6, -size * 0.8);
+  context.lineTo(-size * 0.6, size * 0.8);
+  context.closePath();
+  context.fill();
+  context.restore();
+}
+
+function drawGuides(context, state, camera, time) {
+  // Once the door is open a mint thread keeps pointing the way, recomputed as you move.
+  if (state.guidePath.length > 1) {
+    const path = state.guidePath;
+    for (let i = 1; i < path.length - 1; i += 2) {
+      const cell = path[i];
+      const next = path[i + 1];
+      const x = (cell.c + 0.5) * CELL - camera.x;
+      const y = (cell.r + 0.5) * CELL - camera.y;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 4 - i * 0.5);
+      chevron(context, x, y, Math.atan2(next.r - cell.r, next.c - cell.c), `rgba(99, 245, 200, ${0.12 + pulse * 0.14})`, 3.5);
+    }
+  }
   if (state.climaxT <= 0 || state.climaxPath.length === 0) return;
   context.save();
   for (let i = 1; i < state.climaxPath.length - 1; i += 2) {
@@ -510,19 +554,8 @@ function drawClimax(context, state, camera, time) {
     const next = state.climaxPath[i + 1];
     const x = (cell.c + 0.5) * CELL - camera.x;
     const y = (cell.r + 0.5) * CELL - camera.y;
-    const angle = Math.atan2(next.r - cell.r, next.c - cell.c);
     const pulse = 0.5 + 0.5 * Math.sin(time * 5 - i * 0.6);
-    context.save();
-    context.translate(x, y);
-    context.rotate(angle);
-    context.fillStyle = `rgba(232, 194, 122, ${0.25 + pulse * 0.4})`;
-    context.beginPath();
-    context.moveTo(5, 0);
-    context.lineTo(-3, -4);
-    context.lineTo(-3, 4);
-    context.closePath();
-    context.fill();
-    context.restore();
+    chevron(context, x, y, Math.atan2(next.r - cell.r, next.c - cell.c), `rgba(232, 194, 122, ${0.25 + pulse * 0.4})`, 4.5);
   }
   const t = 3.6 - state.climaxT;
   context.strokeStyle = PALETTE.goldBright;
@@ -602,13 +635,13 @@ function drawPlayer(context, state, camera, time) {
     context.fill();
   }
 
-  const glow = context.createRadialGradient(x, y + bob, 2, x, y + bob, 52);
-  glow.addColorStop(0, `rgba(255, 214, 138, ${0.5 * flicker})`);
-  glow.addColorStop(0.4, 'rgba(255, 196, 110, 0.16)');
+  const glow = context.createRadialGradient(x, y + bob, 2, x, y + bob, 64);
+  glow.addColorStop(0, `rgba(255, 214, 138, ${0.55 * flicker})`);
+  glow.addColorStop(0.4, 'rgba(255, 196, 110, 0.19)');
   glow.addColorStop(1, 'rgba(255, 190, 100, 0)');
   context.fillStyle = glow;
   context.beginPath();
-  context.arc(x, y + bob, 52, 0, Math.PI * 2);
+  context.arc(x, y + bob, 64, 0, Math.PI * 2);
   context.fill();
 
   if (state.invuln > 0 && Math.floor(state.invuln * 12) % 2 === 0) {
@@ -686,7 +719,7 @@ function drawLightmap(context, state, camera, time) {
 
   light.setTransform(LIGHT_SCALE, 0, 0, LIGHT_SCALE, 0, 0);
   light.clearRect(0, 0, VIEW.width, VIEW.height);
-  light.fillStyle = 'rgba(3, 5, 11, 0.6)';
+  light.fillStyle = 'rgba(3, 5, 11, 0.52)';
   light.fillRect(0, 0, VIEW.width, VIEW.height);
 
   function polygon(target) {
@@ -712,8 +745,8 @@ function drawLightmap(context, state, camera, time) {
   light.globalCompositeOperation = 'lighter';
   light.save();
   const warm = light.createRadialGradient(sx, sy, 2, sx, sy, radius * CELL * 0.9);
-  warm.addColorStop(0, 'rgba(255, 196, 110, 0.1)');
-  warm.addColorStop(0.6, 'rgba(255, 170, 90, 0.04)');
+  warm.addColorStop(0, 'rgba(255, 196, 110, 0.15)');
+  warm.addColorStop(0.6, 'rgba(255, 170, 90, 0.06)');
   warm.addColorStop(1, 'rgba(255, 170, 90, 0)');
   polygon(light);
   light.fillStyle = warm;
@@ -832,7 +865,7 @@ export function drawMaze(context, world, ui) {
   drawExit(context, state, camera, time);
   drawWaypoint(context, state, camera);
   drawBreachPreview(context, state, camera, time);
-  drawClimax(context, state, camera, time);
+  drawGuides(context, state, camera, time);
   drawRings(context, state, camera);
   drawPlayer(context, state, camera, time);
   drawParticles(context, state, camera);

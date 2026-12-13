@@ -106,6 +106,8 @@ export function createWorld(seed) {
     climaxX: 0,
     climaxY: 0,
     climaxPath: [],
+    guidePath: [],
+    guideTimer: 0,
     waypoint: null,
     events: [],
   };
@@ -238,6 +240,8 @@ export function createWorld(seed) {
     state.foldT = 0;
     state.climaxT = 0;
     state.climaxPath = [];
+    state.guidePath = [];
+    state.guideTimer = 0;
 
     const start = maze.start;
     state.player = {
@@ -361,6 +365,8 @@ export function createWorld(seed) {
           links: state.links,
           blockedEdges: state.blockedEdges,
         });
+        state.guidePath = state.climaxPath;
+        state.guideTimer = 0.3;
         pushEvent(EVENT.OPEN);
         state.message = 'The door unseals. The margins point the way.';
         state.messageT = 3.4;
@@ -511,6 +517,17 @@ export function createWorld(seed) {
     }
     state.time += dt;
     state.floorTime += dt;
+
+    if (state.exitOpen) {
+      state.guideTimer -= dt;
+      if (state.guideTimer <= 0) {
+        state.guidePath = pathBetween(state.maze, { c: p.c, r: p.r }, state.maze.exit, {
+          links: state.links,
+          blockedEdges: state.blockedEdges,
+        });
+        state.guideTimer = 0.3;
+      }
+    }
 
     for (const sentinel of state.sentinels) {
       sentinel.pos = (sentinel.pos + sentinel.speed * dt) % sentinel.route.length;

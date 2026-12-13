@@ -188,6 +188,21 @@ export function drawMinimap(context, world, rect, time) {
     context.fillRect(point.x - 1.4, point.y - 1.4, 2.8, 2.8);
   }
 
+  // The guiding thread once the door is open, mint on the chart.
+  if (state.exitOpen && state.guidePath.length > 1) {
+    context.strokeStyle = 'rgba(99, 245, 200, 0.3)';
+    context.lineWidth = 1;
+    context.setLineDash([1.5, 2.5]);
+    context.beginPath();
+    for (let i = 0; i < state.guidePath.length; i += 1) {
+      const point = at(state.guidePath[i].c, state.guidePath[i].r);
+      if (i === 0) context.moveTo(point.x, point.y);
+      else context.lineTo(point.x, point.y);
+    }
+    context.stroke();
+    context.setLineDash([]);
+  }
+
   // The climax route, gilded, while it lasts.
   if (state.climaxT > 0 && state.climaxPath.length > 1) {
     context.strokeStyle = `rgba(255, 230, 168, ${Math.min(1, state.climaxT / 2) * 0.7})`;

@@ -199,6 +199,33 @@ function drawWin(context, world, ui) {
   const state = world.state;
   dim(context, 0.84);
   const cx = FIELD.width / 2;
+
+  // A soft engraved seal behind the summary, so the screen does not read as a dark void.
+  const halo = context.createRadialGradient(cx, 360, 30, cx, 360, 330);
+  halo.addColorStop(0, 'rgba(99, 245, 200, 0.1)');
+  halo.addColorStop(0.55, 'rgba(99, 245, 200, 0.035)');
+  halo.addColorStop(1, 'rgba(99, 245, 200, 0)');
+  context.fillStyle = halo;
+  context.fillRect(0, 0, FIELD.width, FIELD.height);
+  context.save();
+  context.translate(cx, 372);
+  context.strokeStyle = 'rgba(47, 143, 120, 0.32)';
+  context.lineWidth = 1;
+  for (let ring = 0; ring < 3; ring += 1) {
+    context.beginPath();
+    context.arc(0, 0, 64 + ring * 26, 0, Math.PI * 2);
+    context.stroke();
+  }
+  for (let tick = 0; tick < 32; tick += 1) {
+    const angle = (tick / 32) * Math.PI * 2;
+    const inner = tick % 4 === 0 ? 38 : 52;
+    context.beginPath();
+    context.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+    context.lineTo(Math.cos(angle) * 76, Math.sin(angle) * 76);
+    context.stroke();
+  }
+  context.restore();
+
   spaced(context, 'ESCAPED', cx, 178, { size: 62, weight: '700', family: 'Georgia, serif', color: PALETTE.mint, align: 'center', spacing: 8 });
   text(context, 'Five floors folded behind you.', cx, 212, { size: 16, family: 'Georgia, serif', color: PALETTE.muted, align: 'center' });
 
